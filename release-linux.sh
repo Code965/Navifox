@@ -29,7 +29,7 @@ cp "$publish/navifox.png" "$stage/usr/share/icons/hicolor/512x512/apps/navifox.p
 cp "$root/packaging/linux/navifox.desktop" "$stage/usr/share/applications/navifox.desktop"
 cp "$root/packaging/linux/LEGGIMI-LINUX.txt" "$stage/usr/share/doc/navifox/LEGGIMI-LINUX.txt"
 cp "$root/LICENSE" "$stage/usr/share/doc/navifox/copyright"
-deb_version="${version/-/~}"
+deb_version="${version/-/\~}"
 installed_size="$(du -sk "$stage/opt/navifox" | cut -f1)"
 cat > "$stage/DEBIAN/control" <<EOF
 Package: navifox
