@@ -3,4 +3,7 @@
     <AssemblyName>Navifox.Core</AssemblyName>
     <RootNamespace>Navifox.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
 </Project>

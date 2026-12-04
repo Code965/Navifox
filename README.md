@@ -9,13 +9,15 @@
 
 <p align="center">
   <a href="https://code965.github.io/Navifox/"><b>Sito web</b></a> ·
-  <a href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Setup.exe"><b>Scarica per Windows</b></a>
+  <a href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Setup.exe"><b>Scarica per Windows</b></a> ·
+  <a href="https://github.com/Code965/Navifox/releases/latest"><b>Scarica per Linux</b></a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="Licenza GPL-3.0" src="https://img.shields.io/badge/licenza-GPL--3.0-E8590C"></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-Zorin%20%7C%20Ubuntu-E8590C">
 </p>
 
 ---
@@ -46,7 +48,7 @@ Le connessioni possono passare da un **tunnel SSH** (password o chiave privata, 
 - Cartelle e sottocartelle, ordine libero con trascinamento, rinomina con F2.
 - **Colore** e **ambiente** (Sviluppo, Test, Produzione) per ogni connessione: sulle connessioni di produzione
   Navifox chiede conferma prima di ogni modifica.
-- Password cifrate con la protezione dati di Windows (DPAPI); importazione ed esportazione delle connessioni.
+- Password cifrate con DPAPI su Windows e con una chiave custodita nel portachiavi del desktop su Linux; importazione ed esportazione delle connessioni.
 - Pagina iniziale con connessioni e tabelle recenti, **barra comandi Ctrl+K** per trovare qualsiasi comando, database o tabella.
 
 ### Dati
@@ -152,6 +154,24 @@ Le chiavi sono salvate cifrate sul computer, una per fornitore.
 
 ## Installazione
 
+### Linux (Zorin OS, Ubuntu, Linux Mint)
+
+Per un PC Intel/AMD a 64 bit scarica `Navifox-VERSIONE-linux-x64.deb` dalle
+[Release](https://github.com/Code965/Navifox/releases/latest), aprilo con un doppio clic e scegli **Installa**.
+NaviFox comparirà nel menu applicazioni. Dal terminale puoi usare `sudo apt install ./Navifox-VERSIONE-linux-x64.deb`.
+Il runtime .NET è incluso e le dipendenze vengono gestite dal sistema.
+
+Il pacchetto è destinato a Zorin OS 17/18 e Ubuntu 22.04/24.04. Sono verificate entrambe le basi Ubuntu.
+Le password richiedono il portachiavi della sessione sbloccato (GNOME Keyring/Secret Service) e `libsecret-tools`.
+I dati si trovano in `~/.local/share/Navifox` oppure `$XDG_DATA_HOME/Navifox`.
+Le credenziali cifrate su Windows devono essere reinserite sul nuovo sistema Linux.
+
+È disponibile anche una **AppImage**: rendila eseguibile e avviala. Se FUSE non è disponibile puoi usare
+`./NOMEFILE.AppImage --appimage-extract-and-run`. Per i dettagli vedi [LEGGIMI-LINUX](packaging/linux/LEGGIMI-LINUX.txt).
+Le AppImage usano gli aggiornamenti automatici Linux; per il `.deb` l'app segnala la nuova versione e propone il download del pacchetto.
+
+### Windows
+
 Scarica `Navifox-win-Setup.exe` dalle [Release](https://github.com/Code965/Navifox/releases) ed eseguilo.
 Non serve installare .NET: l'applicazione lo include. Gli aggiornamenti si scaricano e si installano dall'app
 (**Aiuto › Verifica aggiornamenti**, oppure automaticamente all'avvio).
@@ -163,7 +183,7 @@ Requisiti: Windows 10 o 11 a 64 bit.
 
 I dati dell'applicazione (connessioni, impostazioni, query salvate, backup) si trovano in `%APPDATA%\Navifox`.
 
-**Lingua:** l'interfaccia è in italiano e in inglese (*Preferenze › Lingua · Language*; in automatico segue la lingua di Windows).
+**Lingua:** l'interfaccia è in italiano e in inglese (*Preferenze › Lingua · Language*; in automatico segue la lingua del sistema).
 
 **Segnalazione errori:** dopo un errore imprevisto Navifox mostra un rapporto anonimo (senza nomi utente, cartelle,
 password, indirizzi o valori) e, solo se scegli «Segnala su GitHub», apre la segnalazione già compilata. Si disattiva in Preferenze.
@@ -192,8 +212,9 @@ git tag -a v1.4.0 -m "- Novità uno`n- Novità due"
 git push origin v1.4.0
 ```
 
-GitHub compila, esegue i test, crea installer e pacchetti di aggiornamento (anche il delta rispetto alla versione
-precedente) e pubblica la Release con tutti i file. Le installazioni esistenti si aggiornano da sole.
+GitHub compila ed esegue i test su Windows e Linux, verifica il portachiavi Linux e i driver PostgreSQL/MySQL,
+crea installer Windows, `.deb` e AppImage, installa e avvia i pacchetti su Ubuntu 22.04 e 24.04.
+La release viene resa pubblica dopo il completamento dei controlli, con canali di aggiornamento separati e hash SHA256.
 Da *Actions › Release › Run workflow* si può fare una build di prova che non pubblica nulla.
 
 #### Firma digitale dell'installer
@@ -213,6 +234,9 @@ Per una build locale (senza pubblicare) resta disponibile lo script [Velopack](h
 ```powershell
 .\release.ps1 1.4.0 -UpdateSource "https://github.com/Code965/Navifox" -Notes "Novità della versione"
 ```
+
+Su Linux, con .NET 10, Velopack 1.2.161 e gli strumenti di packaging installati:
+`bash release-linux.sh VERSIONE /percorso/release-notes.md`.
 
 ### Struttura del progetto
 

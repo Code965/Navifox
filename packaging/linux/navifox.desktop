@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=NaviFox
+Comment=Database Studio for MySQL, PostgreSQL, SQL Server and SQLite
+Comment[it]=Client per MySQL, PostgreSQL, SQL Server e SQLite
+Exec=/opt/navifox/Navifox
+Icon=navifox
+Terminal=false
+Categories=Development;Database;
+StartupWMClass=Navifox

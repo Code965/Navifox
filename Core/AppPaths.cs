@@ -27,7 +27,8 @@ public static class AppPaths
             System.IO.Directory.CreateDirectory(overrideDir);
             return overrideDir;
         }
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var root = Environment.GetFolderPath(OperatingSystem.IsLinux()
+            ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ApplicationData);
         var current = Path.Combine(root, "Navifox");
         var legacy = Path.Combine(root, "MosaicDB");
         try

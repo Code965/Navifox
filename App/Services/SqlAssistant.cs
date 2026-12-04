@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,6 +7,7 @@ using Anthropic.Exceptions;
 using Anthropic.Models.Beta;
 using Anthropic.Models.Beta.Messages;
 using Navifox.Core.Models;
+using Navifox.Core;
 
 namespace Navifox.App.Services;
 
@@ -23,7 +23,7 @@ public sealed record AssistantProvider(string Name, string BaseUrl, bool NeedsKe
 /// <summary>
 /// Assistente SQL: spiega query, genera SQL da una descrizione in italiano, suggerisce indici e corregge errori.
 /// Funziona con Claude (API Anthropic) e con qualsiasi servizio compatibile OpenAI: OpenAI, Google Gemini, Mistral, Groq,
-/// OpenRouter, DeepSeek, xAI e i modelli locali di Ollama o LM Studio. Le chiavi sono salvate cifrate (DPAPI), una per fornitore.
+/// OpenRouter, DeepSeek, xAI e i modelli locali di Ollama o LM Studio. Le chiavi sono salvate cifrate, una per fornitore.
 /// </summary>
 public static class SqlAssistant
 {
@@ -65,7 +65,7 @@ public static class SqlAssistant
             : provider.IsAnthropic ? AppSettings.Current.AnthropicApiKeyProtected : null;
         if (!string.IsNullOrEmpty(stored))
         {
-            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(stored), Entropy, DataProtectionScope.CurrentUser)); }
+            try { return SecretProtection.Current.Unprotect(stored, Entropy); }
             catch { /* chiave illeggibile: si ripiega sulla variabile d'ambiente */ }
         }
         var env = Environment.GetEnvironmentVariable(provider.IsAnthropic ? "ANTHROPIC_API_KEY" : provider.Name == "OpenAI" ? "OPENAI_API_KEY" : "NAVIFOX_ASSISTANT_KEY");
@@ -77,7 +77,7 @@ public static class SqlAssistant
         var settings = AppSettings.Current;
         settings.AssistantProvider = provider.Name;
         if (string.IsNullOrWhiteSpace(key)) settings.AssistantKeys.Remove(provider.Name);
-        else settings.AssistantKeys[provider.Name] = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Trim()), Entropy, DataProtectionScope.CurrentUser));
+        else settings.AssistantKeys[provider.Name] = SecretProtection.Current.Protect(key.Trim(), Entropy);
         if (provider.IsAnthropic) settings.AnthropicApiKeyProtected = null;
         settings.AssistantModels[provider.Name] = model?.Trim() ?? string.Empty;
         if (!provider.IsAnthropic) settings.AssistantBaseUrls[provider.Name] = string.IsNullOrWhiteSpace(baseUrl) ? provider.BaseUrl : baseUrl.Trim().TrimEnd('/');

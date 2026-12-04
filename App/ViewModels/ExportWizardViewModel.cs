@@ -208,7 +208,7 @@ public partial class ExportWizardViewModel : ObservableObject
     [RelayCommand]
     private void OpenFolder()
     {
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Path}\"") { UseShellExecute = true }); }
+        try { DesktopIntegration.OpenFolder(Path, selectFile: true); }
         catch (Exception exception) { ErrorMessage = exception.Message; }
     }
 

@@ -12,6 +12,7 @@
     <!-- Sorgente aggiornamenti predefinita (cartella, \\server\condivisione, URL o repository GitHub); lo script di release la sovrascrive. -->
     <NavifoxUpdateSource Condition="'$(NavifoxUpdateSource)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\releases'))</NavifoxUpdateSource>  </PropertyGroup>
   <ItemGroup>
+    <None Include="..\Assets\NaviFoxBrand\png\navifox-icon-dark-512.png" Link="navifox.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <AssemblyMetadata Include="NavifoxUpdateSource" Value="$(NavifoxUpdateSource)" />
   </ItemGroup>
   <ItemGroup>

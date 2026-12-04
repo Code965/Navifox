@@ -17,6 +17,11 @@ public sealed class UpdateDialogModel
     public required string CurrentVersion { get; init; }
     /// <summary>Note di rilascio in Markdown (dal pacchetto della release); possono mancare.</summary>
     public string? NotesMarkdown { get; init; }
+    public bool RequiresPackageInstall { get; init; }
+    public string UpdateAction => RequiresPackageInstall ? "Scarica pacchetto Linux" : "Aggiorna ora";
+    public string UpdateDescription => RequiresPackageInstall
+        ? "Scarica il pacchetto .deb e aprilo per installare la nuova versione. Le connessioni e le impostazioni saranno conservate."
+        : "Navifox si chiuderà, si aggiornerà e si riaprirà da solo. Salva prima le query che non vuoi perdere.";
 
     public string Title => $"È disponibile Navifox {NewVersion}";
     public string CurrentLabel => $"v{CurrentVersion} attuale";

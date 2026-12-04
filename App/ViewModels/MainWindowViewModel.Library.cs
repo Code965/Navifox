@@ -127,7 +127,7 @@ public partial class MainWindowViewModel
         if (node is not { Profile: { } profile, Database: { } database }) return;
         var directory = LibraryStore.QueryDirectory(profile.Id, database);
         Directory.CreateDirectory(directory);
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true }); }
+        try { DesktopIntegration.OpenFolder(directory); }
         catch (Exception exception) { StatusMessage = exception.Message; }
     }
 
@@ -265,7 +265,7 @@ public partial class MainWindowViewModel
         if (CurrentDatabaseContext(node) is not { } context) return;
         var directory = LibraryStore.BackupDirectory(context.Profile.Id, context.Database);
         Directory.CreateDirectory(directory);
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true }); }
+        try { DesktopIntegration.OpenFolder(directory); }
         catch (Exception exception) { StatusMessage = exception.Message; }
     }
 
@@ -507,21 +507,7 @@ public partial class MainWindowViewModel
         if (node is not { Kind: TreeNodeKind.Table, Profile: { } profile, Database: { } database, Schema: { } schema }) return;
         try
         {
-            // Installazione Velopack: il collegamento punta all'avvio stabile (…\Navifox\Navifox.exe), non alla cartella della versione.
-            var exe = Environment.ProcessPath!;
-            var stable = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(exe)!)!, "Navifox.exe");
-            if (Path.GetFileName(Path.GetDirectoryName(exe)) == "current" && File.Exists(stable)) exe = stable;
-            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            var file = Path.Combine(desktop, $"{node.Name} ({profile.Name}).lnk");
-            var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Collegamenti non supportati su questo sistema.");
-            dynamic shell = Activator.CreateInstance(shellType)!;
-            dynamic link = shell.CreateShortcut(file);
-            link.TargetPath = exe;
-            link.Arguments = $"--open \"table|{profile.Id}|{database}|{schema}|{node.Name}\"";
-            link.WorkingDirectory = Path.GetDirectoryName(exe);
-            link.IconLocation = exe + ",0";
-            link.Description = $"Apri {node.Name} in Navifox";
-            link.Save();
+            var file = DesktopIntegration.CreateTableShortcut($"{node.Name} ({profile.Name})", $"table|{profile.Id}|{database}|{schema}|{node.Name}");
             StatusMessage = $"Collegamento «{Path.GetFileName(file)}» creato sul desktop.";
         }
         catch (Exception exception) { await ReportErrorAsync("Impossibile creare il collegamento", exception); }

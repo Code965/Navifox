@@ -1,0 +1,38 @@
+NaviFox per Linux x64 (Intel/AMD)
+===============================
+
+Zorin OS 17/18, Ubuntu 22.04/24.04 e distribuzioni compatibili.
+Non occorre installare .NET: il runtime è incluso.
+
+INSTALLAZIONE SU ZORIN OS
+Scarica il file Navifox-VERSIONE-linux-x64.deb dalla pagina Release di GitHub.
+Aprilo con un doppio clic e scegli Installa. NaviFox comparirà nel menu applicazioni.
+Dal terminale, nella cartella del file scaricato:
+    sudo apt install ./Navifox-VERSIONE-linux-x64.deb
+Il gestore dei pacchetti installerà anche le dipendenze necessarie.
+
+APPIMAGE
+In alternativa puoi usare il file .AppImage senza installare il pacchetto .deb.
+Rendilo eseguibile dalle proprietà del file oppure con chmod +x NOMEFILE.AppImage.
+Servono le librerie grafiche del desktop e libsecret-tools.
+Se manca FUSE, puoi avviarlo con:
+    ./NOMEFILE.AppImage --appimage-extract-and-run
+
+PASSWORD E CONNESSIONI
+Le password e le chiavi API sono cifrate. La chiave è custodita nel portachiavi
+della sessione Linux (GNOME Keyring/Secret Service), che deve essere sbloccato.
+Su Zorin OS il portachiavi è normalmente disponibile con la sessione desktop.
+Le credenziali cifrate su Windows non sono decifrabili su Linux: reinseriscile
+quando ricrei o importi le connessioni sul nuovo computer.
+Conserva anche il portachiavi quando esegui il backup dei dati dell'applicazione.
+
+AGGIORNAMENTI
+Il pacchetto .deb segnala le nuove versioni nell'app: scarica il nuovo .deb e
+aprilo per aggiornare. Le impostazioni e le connessioni vengono conservate.
+La variante AppImage usa il proprio canale di aggiornamento automatico Linux.
+
+DATI LOCALI
+~/.local/share/Navifox (oppure $XDG_DATA_HOME/Navifox).
+La variabile NAVIFOX_DATA_DIR permette di scegliere una cartella diversa.
+
+Progetto e aggiornamenti: https://github.com/Code965/Navifox/releases

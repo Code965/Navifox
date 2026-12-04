@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,31 +6,32 @@ using Navifox.Core.Models;
 
 namespace Navifox.Dialects;
 
-public sealed class ConnectionProfileStore : IConnectionProfileStore
+public sealed class ConnectionProfileStore(string? filePath = null, ISecretProtector? protector = null) : IConnectionProfileStore
 {
     // NON modificare: è la chiave aggiuntiva con cui sono cifrate le password già salvate (nome storico del progetto).
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Mosaic" + "DB/profile-secret/v1");
-    private readonly string _filePath = Navifox.Core.AppPaths.File("connections.json");
+    private readonly string _filePath = filePath ?? Navifox.Core.AppPaths.File("connections.json");
+    private readonly ISecretProtector _protector = protector ?? SecretProtection.Current;
 
     public async Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_filePath)) return Array.Empty<ConnectionProfile>();
         await using var stream = File.OpenRead(_filePath);
         var records = await JsonSerializer.DeserializeAsync(stream, ConnectionStoreJsonContext.Default.ListStoredConnectionRecord, cancellationToken) ?? [];
-        return records.Select(record => record.ToProfile(
+        return await Task.Run<IReadOnlyList<ConnectionProfile>>(() => records.Select(record => record.ToProfile(
             Unprotect(record.EncryptedPassword),
             Unprotect(record.EncryptedConnectionString),
             Unprotect(record.EncryptedSshPassword),
-            Unprotect(record.EncryptedSshPrivateKeyPassphrase))).ToArray();
+            Unprotect(record.EncryptedSshPrivateKeyPassphrase))).ToArray(), cancellationToken);
     }
 
     public async Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        var records = profiles.Select(profile => StoredConnectionRecord.FromProfile(
+        var records = await Task.Run(() => profiles.Select(profile => StoredConnectionRecord.FromProfile(
             profile, Protect(profile.Password), Protect(profile.ConnectionStringOverride), Protect(profile.SshPassword),
-            Protect(profile.SshPrivateKeyPassphrase))).ToList();
+            Protect(profile.SshPrivateKeyPassphrase))).ToList(), cancellationToken);
         var temporaryPath = _filePath + ".tmp";
         await using (var stream = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
         {
@@ -41,18 +41,8 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
         File.Move(temporaryPath, _filePath, true);
     }
 
-    private static string Protect(string value)
-    {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("I segreti dei profili richiedono DPAPI su Windows.");
-        return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
-    }
-
-    private static string Unprotect(string value)
-    {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("La decifratura dei profili richiede DPAPI su Windows.");
-        return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(value), Entropy, DataProtectionScope.CurrentUser));
-    }
+    private string Protect(string value) => _protector.Protect(value, Entropy);
+    private string Unprotect(string value) => _protector.Unprotect(value, Entropy);
 }
 
 public sealed record StoredConnectionRecord(

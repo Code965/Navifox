@@ -21,7 +21,7 @@ on:
         default: '0.0.0-prova'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -29,8 +29,12 @@ concurrency:
 
 jobs:
   release:
-    name: Build e pubblicazione
+    name: Windows - test e pacchetti
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      publish: ${{ steps.meta.outputs.publish }}
     env:
       REPO_URL: https://github.com/${{ github.repository }}
     steps:
@@ -48,6 +52,8 @@ jobs:
       - name: Versione e note di rilascio
         id: meta
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if ('${{ github.event_name }}' -eq 'push') {
             $tag = '${{ github.ref_name }}'
@@ -60,12 +66,13 @@ jobs:
             $notes = (git tag -l --format='%(contents)' $tag | Out-String).Trim()
             $publish = 'true'
           } else {
-            $version = '${{ inputs.version }}'
+            $version = $env:INPUT_VERSION
             $tag = "v$version"
             $notes = 'Build di prova (non pubblicata).'
             $publish = 'false'
           }
           if (-not $notes) { $notes = 'Miglioramenti e correzioni.' }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Versione non valida' }
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -123,13 +130,15 @@ jobs:
         shell: pwsh
         run: Remove-Item (Join-Path $env:RUNNER_TEMP 'navifox-firma.pfx') -ErrorAction SilentlyContinue
 
-      - name: Pubblicazione della Release su GitHub
-        if: steps.meta.outputs.publish == 'true'
-        shell: pwsh
-        run: |
-          vpk upload github --repoUrl $env:REPO_URL --token ${{ secrets.GITHUB_TOKEN }} --outputDir ..\releases `
-            --publish --releaseName "Navifox ${{ steps.meta.outputs.version }}" --tag '${{ steps.meta.outputs.tag }}'
-          if ($LASTEXITCODE -ne 0) { throw 'Pubblicazione non riuscita' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows
+          path: ../releases/*
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
 
       - name: Raccolta dei file della build di prova
         if: steps.meta.outputs.publish != 'true'
@@ -145,3 +154,136 @@ jobs:
           name: navifox-${{ steps.meta.outputs.version }}
           path: dist/
           retention-days: 7
+
+  linux:
+    name: Linux x64 - test, portachiavi e pacchetti
+    needs: release
+    runs-on: ubuntu-22.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: navifox-ci-only
+          POSTGRES_DB: navifox_smoke
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: navifox-ci-only
+          MYSQL_DATABASE: navifox_smoke
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h localhost -pnavifox-ci-only" --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Dipendenze desktop Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-tools gnome-keyring dbus-x11 xvfb xauth libfuse2 desktop-file-utils libice6 libsm6 libfontconfig1 libx11-6 libxcursor1 libxrandr2 libxi6
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - name: Test Linux
+        run: dotnet test Navifox.sln -c Release -nologo
+      - name: Driver PostgreSQL e MySQL nativi
+        env:
+          NAVIFOX_LINUX_DB_IT: '1'
+        run: dotnet test Tests/Navifox.Tests.csproj -c Release --no-build --filter FullyQualifiedName~LinuxDatabaseSmokeTests -nologo
+      - name: Portachiavi Linux reale
+        run: |
+          dbus-run-session -- bash -euo pipefail -c '
+            printf "navifox-ci-only" | gnome-keyring-daemon --unlock --components=secrets
+            export NAVIFOX_KEYRING_IT=1
+            export NAVIFOX_DATA_DIR="$RUNNER_TEMP/navifox-keyring-test"
+            dotnet test Tests/Navifox.Tests.csproj -c Release --no-build --filter FullyQualifiedName~PortachiaviLinuxPersistenteTraIstanze -nologo
+          '
+      - name: Versione Linux precedente
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ../releases-linux
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token "$GH_TOKEN" --channel linux --outputDir ../releases-linux || true
+      - name: DEB e AppImage
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: bash release-linux.sh "$RELEASE_VERSION" "$PWD/release-notes.md"
+      - name: Installazione e avvio grafico dei pacchetti
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: bash packaging/linux/smoke-test.sh "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-linux
+          path: ../releases-linux/*
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-startup-screenshots
+          path: bin/linux-smoke/*.png
+          if-no-files-found: ignore
+
+  zorin-compatibility:
+    name: Compatibilità Ubuntu 24.04 (base Zorin OS 18)
+    needs: [release, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-linux
+          path: ../releases-linux
+      - name: Dipendenze della sessione di prova
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+      - name: Installazione e avvio su Ubuntu 24.04
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: bash packaging/linux/smoke-test.sh "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-ubuntu24-startup-screenshots
+          path: bin/linux-smoke/*.png
+          if-no-files-found: ignore
+
+  publish:
+    name: Verifica e pubblicazione Windows e Linux
+    needs: [release, linux, zorin-compatibility]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: incoming
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Raccolta senza collisioni e verifica hash
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          python3 packaging/collect-assets.py incoming dist "$RELEASE_VERSION"
+          python3 packaging/verify-assets.py dist "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ready
+          path: dist/*
+          retention-days: 7
+      - name: Pubblica dopo il caricamento di tutti i file
+        if: needs.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/* --draft --verify-tag --title "NaviFox $RELEASE_VERSION" --notes-file release-notes.md
+          gh release edit "$RELEASE_TAG" --draft=false --latest

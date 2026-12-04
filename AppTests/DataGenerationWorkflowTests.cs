@@ -119,13 +119,13 @@ public sealed partial class WorkflowTests
         var target = fixture.Profile("Copia mascherata");
         await Execute(source,
             "CREATE TABLE parent(id INTEGER PRIMARY KEY, email VARCHAR(50) NOT NULL UNIQUE, nome VARCHAR(20) NOT NULL)",
-            "INSERT INTO parent VALUES(1,'chiave@azienda.it','Mario')",
+            "INSERT INTO parent VALUES(1,'chiave@azienda.it','NomeOrigineFixture')",
             "CREATE TABLE child(id INTEGER PRIMARY KEY, email VARCHAR(50) REFERENCES parent(email), nome VARCHAR(20), telefono VARCHAR(20), computed TEXT GENERATED ALWAYS AS (upper(nome)) STORED)",
-            "INSERT INTO child(id,email,nome,telefono) VALUES(2,'chiave@azienda.it','Mario',NULL)",
+            "INSERT INTO child(id,email,nome,telefono) VALUES(2,'chiave@azienda.it','NomeOrigineFixture',NULL)",
             "CREATE TABLE people(id INTEGER PRIMARY KEY, email VARCHAR(30) NOT NULL UNIQUE, nome VARCHAR(20))");
         await using (var connection = await fixture.Provider.ConnectAsync(source, CancellationToken.None))
         {
-            var rows = Enumerable.Range(1, 503).Select(i => (IReadOnlyList<object?>)new object?[] { i, $"persona{i}@azienda.it", "Mario" }).ToArray();
+            var rows = Enumerable.Range(1, 503).Select(i => (IReadOnlyList<object?>)new object?[] { i, $"persona{i}@azienda.it", "NomeOrigineFixture" }).ToArray();
             await fixture.Provider.ExecuteAsync(connection, fixture.Provider.BuildInsert("main", "people", ["id", "email", "nome"], rows), 0, CancellationToken.None);
         }
         var path = Path.Combine(fixture.Root, Guid.NewGuid() + ".sql");
@@ -150,7 +150,7 @@ public sealed partial class WorkflowTests
         Assert.Equal(2L, child[0]);
         Assert.Equal("chiave@azienda.it", parent[1]);
         Assert.Equal(parent[1], child[1]);
-        Assert.NotEqual("Mario", parent[2]);
+        Assert.NotEqual("NomeOrigineFixture", parent[2]);
         Assert.Equal(parent[2], child[2]);
         Assert.Null(child[3]);
         Assert.Equal(((string)child[2]!).ToUpperInvariant(), child[4]);
@@ -159,7 +159,7 @@ public sealed partial class WorkflowTests
         Assert.Equal(503, people.Select(r => r[0]).Distinct().Count());
         Assert.All(people, r => { Assert.EndsWith("@example.test", (string)r[0]!); Assert.InRange(((string)r[0]!).Length, 1, 30); });
         Assert.Equal("persona1@azienda.it", (await ReadData(source, "SELECT email FROM people WHERE id=1"))[0][0]);
-        Assert.Equal("Mario", (await ReadData(source, "SELECT nome FROM parent"))[0][0]);
+        Assert.Equal("NomeOrigineFixture", (await ReadData(source, "SELECT nome FROM parent"))[0][0]);
         Assert.Empty(await ReadData(target, "PRAGMA foreign_key_check"));
     }
 

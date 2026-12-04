@@ -34,7 +34,7 @@
           <SelectableTextBlock Text="{Binding Notes}" TextWrapping="Wrap" FontSize="13" Margin="14,10,14,12" Foreground="{DynamicResource BodyTextBrush}" />
         </ScrollViewer>
       </Border>
-      <TextBlock Text="Navifox si chiuderà, si aggiornerà e si riaprirà da solo. Salva prima le query che non vuoi perdere." FontSize="12"
+      <TextBlock Text="{Binding UpdateDescription}" FontSize="12"
                  Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
     </StackPanel>
 
@@ -44,7 +44,7 @@
         <Button x:Name="SkipButton" Content="Salta questa versione" Classes="small-muted" ToolTip.Tip="Non ricordarmelo più per questa versione" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <Button x:Name="LaterButton" Content="Più tardi" Classes="small-muted" MinWidth="90" HorizontalContentAlignment="Center" IsCancel="True" />
-          <Button x:Name="UpdateButton" Content="Aggiorna ora" Classes="dialog-primary" MinWidth="120" HorizontalContentAlignment="Center" IsDefault="True" />
+          <Button x:Name="UpdateButton" Content="{Binding UpdateAction}" Classes="dialog-primary" MinWidth="120" HorizontalContentAlignment="Center" IsDefault="True" />
         </StackPanel>
       </Grid>
     </Border>

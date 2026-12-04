@@ -19,14 +19,14 @@ public partial class MainWindowViewModel
     /// <summary>Controllo silenzioso all'avvio: se c'è una versione nuova la scarica e mostra il pulsante nella barra di stato.</summary>
     public async Task CheckUpdatesOnStartupAsync()
     {
-        if (!AppSettings.Current.CheckUpdatesOnStartup || !Updates.IsInstalled) return;
+        if (!AppSettings.Current.CheckUpdatesOnStartup || !Updates.CanCheckUpdates) return;
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3));
             if (await Task.Run(() => Updates.CheckAndDownloadAsync()) is not { } version) return;
             ShowUpdateReady(version);
             // Installazioni non presidiate: NAVIFOX_UPDATE_AUTOAPPLY=1 applica subito l'aggiornamento e riavvia.
-            if (Environment.GetEnvironmentVariable("NAVIFOX_UPDATE_AUTOAPPLY") == "1")
+            if (!Updates.RequiresPackageInstall && Environment.GetEnvironmentVariable("NAVIFOX_UPDATE_AUTOAPPLY") == "1")
             {
                 Updates.ApplyAndRestart();
                 return;
@@ -50,11 +50,11 @@ public partial class MainWindowViewModel
             await ApplyUpdateAsync();
             return;
         }
-        if (!Updates.IsInstalled)
+        if (!Updates.CanCheckUpdates)
         {
             await _dialogs.ShowMessageAsync("Aggiornamenti",
                 $"Questa copia di Navifox (v{AppVersion}) non è stata installata con il setup, quindi non può aggiornarsi da sola.\n\n" +
-                "Installa Navifox con «Navifox-win-Setup.exe» per ricevere gli aggiornamenti automatici.");
+                (OperatingSystem.IsLinux() ? "Installa il pacchetto Linux o usa l'AppImage per gli aggiornamenti." : "Installa Navifox con «Navifox-win-Setup.exe» per ricevere gli aggiornamenti automatici."));
             return;
         }
         IsCheckingUpdates = true;
@@ -93,7 +93,7 @@ public partial class MainWindowViewModel
         if (!IsUpdateReady || Updates.PendingVersion is not { } version) return;
         var dialog = new Navifox.App.Views.UpdateDialog
         {
-            DataContext = new Navifox.App.Views.UpdateDialogModel { NewVersion = version, CurrentVersion = AppVersion, NotesMarkdown = Updates.PendingNotes },
+            DataContext = new Navifox.App.Views.UpdateDialogModel { NewVersion = version, CurrentVersion = AppVersion, NotesMarkdown = Updates.PendingNotes, RequiresPackageInstall = Updates.RequiresPackageInstall },
         };
         var owner = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (owner is null) return;
@@ -117,12 +117,12 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private Task ShowAboutAsync() => _dialogs.ShowMessageAsync("Informazioni su Navifox",
         $"NaviFox Database Studio\nVersione {AppVersion}\n\n" +
-        $"Aggiornamenti: {(Updates.IsInstalled ? "automatici" : "non disponibili (copia non installata)")}\n" +
+        $"Aggiornamenti: {(Updates.IsInstalled ? "automatici" : Updates.CanCheckUpdates ? "tramite pacchetto Linux" : "non disponibili (copia non installata)")}\n" +
         $"Sorgente: {(string.IsNullOrWhiteSpace(UpdateService.EffectiveSource) ? "—" : UpdateService.EffectiveSource)}");
 
     private void ShowUpdateReady(string version)
     {
-        UpdateLabel = $"Navifox {version} pronto · Riavvia e aggiorna";
+        UpdateLabel = Updates.RequiresPackageInstall ? $"Navifox {version} disponibile · Scarica pacchetto Linux" : $"Navifox {version} pronto · Riavvia e aggiorna";
         IsUpdateReady = true;
         StatusMessage = $"È disponibile Navifox {version}.";
     }

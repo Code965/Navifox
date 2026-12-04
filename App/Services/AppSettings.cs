@@ -44,11 +44,11 @@ public sealed class AppSettings
     public string FieldPanelPosition { get; set; } = "right";
     public double FieldPanelWidth { get; set; } = 340;
     public double FieldPanelHeight { get; set; } = 220;
-    /// <summary>Chiave API Anthropic cifrata con DPAPI (Assistente SQL).</summary>
+    /// <summary>Chiave API Anthropic protetta con il sistema di credenziali della piattaforma.</summary>
     public string? AnthropicApiKeyProtected { get; set; }
     /// <summary>Fornitore dell'assistente SQL (vedi SqlAssistant.Providers).</summary>
     public string AssistantProvider { get; set; } = "Anthropic (Claude)";
-    /// <summary>Chiavi API cifrate (DPAPI), modello e indirizzo per ciascun fornitore.</summary>
+    /// <summary>Chiavi API cifrate, modello e indirizzo per ciascun fornitore.</summary>
     public Dictionary<string, string> AssistantKeys { get; set; } = [];
     public Dictionary<string, string> AssistantModels { get; set; } = [];
     public Dictionary<string, string> AssistantBaseUrls { get; set; } = [];

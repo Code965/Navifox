@@ -12,8 +12,12 @@ permissions:
 
 jobs:
   build-test:
-    name: Compilazione e test (Windows)
-    runs-on: windows-latest
+    name: Compilazione e test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
