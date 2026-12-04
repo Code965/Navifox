@@ -342,7 +342,9 @@
               </Border>
               <TextBlock Text="Il tuo spazio dati, in un unico posto" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
               <TextBlock Text="Collega MySQL, MariaDB o PostgreSQL per esplorare database, schemi e tabelle. Apri più tabelle affiancate nel tuo flusso di lavoro." FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="23" />
-              <Button Content="＋  Aggiungi una connessione" Command="{Binding AddConnectionCommand}" Classes="welcome-button" HorizontalAlignment="Center" Padding="18,11" />
+              <Button Command="{Binding AddConnectionCommand}" Classes="welcome-button" HorizontalAlignment="Center" Padding="18,11">
+                <StackPanel Orientation="Horizontal" Spacing="7"><c:NfIcon Kind="plus" /><TextBlock Text="Aggiungi una connessione" /></StackPanel>
+              </Button>
             </StackPanel>
           </Border>
         </Grid>

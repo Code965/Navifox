@@ -163,7 +163,7 @@
                 <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}" MinWidth="0" Padding="0" VerticalAlignment="Center" />
                 <ComboBox Classes="link column" ItemsSource="{Binding Columns}" SelectedItem="{Binding Column, Mode=TwoWay}" />
                 <ComboBox Classes="link op" ItemsSource="{Binding Directions}" SelectedItem="{Binding Direction, Mode=TwoWay}" />
-                <Button Classes="chip" Content="＋" Command="{Binding $parent[UserControl].((vm:TableTabViewModel)DataContext).AddSortCommand}" CommandParameter="{Binding .}" />
+                <Button Classes="chip" Content="+" Command="{Binding $parent[UserControl].((vm:TableTabViewModel)DataContext).AddSortCommand}" CommandParameter="{Binding .}" />
                 <Button Classes="chip" Content="✕" Command="{Binding $parent[UserControl].((vm:TableTabViewModel)DataContext).RemoveSortCommand}" CommandParameter="{Binding .}" />
               </StackPanel>
             </DataTemplate>

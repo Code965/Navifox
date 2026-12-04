@@ -266,7 +266,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
 <!-- HERO -->
 <section id="top" class="wrap hero">
   <div class="hero-text">
-    <div class="pill"><span class="dot"></span><span><span data-version>v1.2.0</span> · gratuito e open source</span></div>
+    <div class="pill"><span class="dot"></span><span><span data-version>v1.10.0</span> · gratuito e open source</span></div>
     <h1>Esplora i tuoi database con il fiuto di una <span class="accent">volpe</span>.</h1>
     <p class="lead">NaviFox è il client desktop per MySQL, MariaDB, PostgreSQL, SQL Server e SQLite. Connessioni, query, struttura e dati in un'unica interfaccia veloce e chiara, in italiano e in inglese.</p>
     <div class="actions">
@@ -276,7 +276,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
       </a>
       <a class="btn btn-ghost" href="#funzionalita">Scopri le funzionalità</a>
     </div>
-    <div class="meta"><span>Versione <span data-version-plain>1.2.0</span></span><span>·</span><span>Windows 10/11 64-bit</span><span>·</span><span>Licenza GPL-3.0</span></div>
+    <div class="meta"><span>Versione <span data-version-plain>1.10.0</span></span><span>·</span><span>Windows e Linux 64-bit</span><span>·</span><span>Licenza GPL-3.0</span></div>
   </div>
 
   <div class="hero-art">
@@ -524,7 +524,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
             <div class="mock-main"><i class="toolbar"></i><i></i><i class="sel"></i><i></i><i class="alt"></i><i></i></div>
           </div>
         </div>
-        <figcaption><strong>Chiaro</strong> — caldo e leggibile, anche in pieno giorno. Oppure lascia che segua il tema di Windows.</figcaption>
+        <figcaption><strong>Chiaro</strong> — caldo e leggibile, anche in pieno giorno. Oppure lascia che segua il tema del sistema.</figcaption>
       </figure>
     </div>
   </div>
@@ -536,7 +536,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
     <div class="head">
       <div class="eyebrow">06 — Download</div>
       <h2>Scarica NaviFox.</h2>
-      <p>Installa, apri, connettiti. Pochi secondi e sei dentro i tuoi dati. Gli aggiornamenti arrivano da soli.</p>
+      <p>Installa, apri, connettiti. Pochi secondi e sei dentro i tuoi dati. L'app segnala le nuove versioni.</p>
     </div>
     <div class="downloads">
       <div class="dl-main">
@@ -544,14 +544,14 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
           <img src="assets/navifox-app-icon.svg" alt="">
           <div class="t">
             <div class="os">Windows</div>
-            <div class="sub"><span data-version>v1.2.0</span> · 64-bit · installer .exe</div>
+            <div class="sub"><span data-version>v1.10.0</span> · 64-bit · installer .exe</div>
           </div>
           <div class="tag tag-accent">Consigliato</div>
         </div>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Setup.exe">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
-            Scarica NaviFox <span data-version-plain>1.2.0</span>
+            Scarica NaviFox <span data-version-plain>1.10.0</span>
           </a>
           <a class="btn btn-ghost" href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Portable.zip">Versione portable (.zip)</a>
         </div>
@@ -569,8 +569,15 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
           <a href="https://github.com/Code965/Navifox">github.com/Code965/Navifox</a>
         </div>
         <div class="dl-card">
-          <div class="os">macOS e Linux</div>
-          <p>Non ancora disponibili: per ora NaviFox è solo per Windows.</p>
+          <div class="os">Linux x64</div>
+          <p>Per Zorin OS 17/18, Ubuntu 22.04/24.04 e Linux Mint 21/22. Runtime .NET incluso e password protette dal portachiavi del desktop.</p>
+          <p><a data-linux-deb href="https://github.com/Code965/Navifox/releases/latest">Scarica il pacchetto .deb</a></p>
+          <p><a data-linux-appimage href="https://github.com/Code965/Navifox/releases/latest">Versione AppImage</a></p>
+          <p>Apri il .deb e scegli Installa. Per aggiornare, installa il nuovo pacchetto proposto dall'app. La variante AppImage supporta gli aggiornamenti automatici.</p>
+        </div>
+        <div class="dl-card">
+          <div class="os">macOS</div>
+          <p>Versione non ancora disponibile.</p>
         </div>
       </div>
     </div>
@@ -595,15 +602,15 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
       </details>
       <details>
         <summary>Devo installare .NET o altro?</summary>
-        <p>No. L'installer contiene già tutto quello che serve. Basta Windows 10 o 11 a 64 bit, e non servono permessi di amministratore.</p>
+        <p>No. Il runtime .NET è incluso nei pacchetti Windows e Linux. Su Linux il gestore dei pacchetti installa le librerie del sistema necessarie.</p>
       </details>
       <details>
         <summary>Come si aggiorna?</summary>
-        <p>Da solo: all'avvio NaviFox controlla se c'è una versione nuova e scarica solo le differenze. Puoi anche usare <strong>Aiuto › Verifica aggiornamenti</strong>.</p>
+        <p>Su Windows e con AppImage l'app scarica gli aggiornamenti. Su Linux con il pacchetto .deb segnala la nuova versione e propone il download: apri il nuovo .deb per installarla. Puoi anche usare <strong>Aiuto › Verifica aggiornamenti</strong>.</p>
       </details>
       <details>
         <summary>Dove finiscono le mie password?</summary>
-        <p>Restano sul tuo computer, cifrate con la protezione dati di Windows, in <code>%APPDATA%\Navifox</code>. NaviFox non le invia a nessuno.</p>
+        <p>Restano sul tuo computer: DPAPI su Windows, chiave custodita nel portachiavi del desktop su Linux. I dati sono in <code>%APPDATA%\Navifox</code> su Windows e <code>~/.local/share/Navifox</code> su Linux.</p>
       </details>
       <details>
         <summary>L'assistente AI legge i miei dati?</summary>
@@ -655,7 +662,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
     </div>
     <div class="foot-bottom">
       <span>© 2026 NaviFox · Licenza <a href="https://github.com/Code965/Navifox/blob/master/LICENSE">GPL-3.0</a></span>
-      <span class="mono" data-version>v1.2.0</span>
+      <span class="mono" data-version>v1.10.0</span>
     </div>
   </div>
 </footer>
@@ -671,6 +678,10 @@ fetch('https://api.github.com/repos/Code965/Navifox/releases/latest')
     document.querySelectorAll('[data-version]').forEach(function (el) { el.textContent = 'v' + plain; });
     document.querySelectorAll('[data-version-plain]').forEach(function (el) { el.textContent = plain; });
     var setup = (release.assets || []).find(function (a) { return a.name === 'Navifox-win-Setup.exe'; });
+    var linuxDeb = (release.assets || []).find(function (a) { return a.name.endsWith('-linux-x64.deb'); });
+    var linuxAppImage = (release.assets || []).find(function (a) { return a.name.endsWith('.AppImage'); });
+    if (linuxDeb) document.querySelectorAll('[data-linux-deb]').forEach(function (el) { el.href = linuxDeb.browser_download_url; });
+    if (linuxAppImage) document.querySelectorAll('[data-linux-appimage]').forEach(function (el) { el.href = linuxAppImage.browser_download_url; });
     if (setup) document.querySelectorAll('[data-size]').forEach(function (el) { el.textContent = Math.round(setup.size / 1048576) + ' MB'; });
   })
   .catch(function () {});

@@ -1973,7 +1973,7 @@
  "── Vincoli, indici e sequenze ({0})": "── Constraints, indexes and sequences ({0})",
  "✓ struttura": "✓ structure",
  "✓ {0} righe": "✓ {0} rows",
- "＋  Aggiungi una connessione": "＋  Add a connection",
+ "Aggiungi una connessione": "Add a connection",
  "2 · Oggetti del database": "2 · Database objects",
  "3 · Riepilogo": "3 · Summary",
  "4 · Avvio": "4 · Run",
