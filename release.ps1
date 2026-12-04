@@ -19,7 +19,7 @@
     .\release.ps1 1.1.0 -AzureTrustedSignFile azure-signing.json
 #>
 param(
-    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$')][string]$Version,
+    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')][string]$Version,
     [string]$Notes = "",
     # Dove i client installati cercano gli aggiornamenti (incorporato nell'exe). Predefinita: la cartella releases.
     [string]$UpdateSource = "",
