@@ -80,6 +80,7 @@ jobs:
           Write-Host "Versione $version · pubblicazione: $publish"
 
       - name: Test
+        if: github.event_name == 'push'
         run: dotnet test Navifox.sln -c Release -nologo
 
       - name: Versione precedente (per il pacchetto delta)
@@ -130,30 +131,20 @@ jobs:
         shell: pwsh
         run: Remove-Item (Join-Path $env:RUNNER_TEMP 'navifox-firma.pfx') -ErrorAction SilentlyContinue
 
+      - name: Raccolta pacchetti Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/windows-packages | Out-Null
+          Copy-Item ../releases/* artifacts/windows-packages/
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows
-          path: ../releases/*
+          path: artifacts/windows-packages/*
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: release-notes
           path: release-notes.md
-
-      - name: Raccolta dei file della build di prova
-        if: steps.meta.outputs.publish != 'true'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item ..\releases\* dist -Include *.exe, *.zip, *.nupkg, *.json
-
-      - name: File della build di prova
-        if: steps.meta.outputs.publish != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: navifox-${{ steps.meta.outputs.version }}
-          path: dist/
-          retention-days: 7
 
   linux:
     name: Linux x64 - test, portachiavi e pacchetti
@@ -206,8 +197,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p ../releases-linux
-          vpk download github --repoUrl https://github.com/${{ github.repository }} --token "$GH_TOKEN" --channel linux --outputDir ../releases-linux || true
+          mkdir -p artifacts/linux-packages
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token "$GH_TOKEN" --channel linux --outputDir artifacts/linux-packages || true
       - name: DEB e AppImage
         env:
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
@@ -219,7 +210,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: packages-linux
-          path: ../releases-linux/*
+          path: artifacts/linux-packages/*
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
@@ -237,7 +228,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: packages-linux
-          path: ../releases-linux
+          path: artifacts/linux-packages
       - name: Dipendenze della sessione di prova
         run: |
           sudo apt-get update

@@ -6,7 +6,7 @@ notes="${2:?Indicare il file delle note}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo 'Versione non valida' >&2; exit 1; }
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 publish="$root/bin/linux-publish/$version"
-output="$root/../releases-linux"
+output="$root/artifacts/linux-packages"
 [[ ! -e "$publish" ]] || { echo "Cartella di compilazione già esistente: $publish" >&2; exit 1; }
 mkdir -p "$root/bin" "$output"
 

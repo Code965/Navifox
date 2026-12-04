@@ -2,7 +2,7 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 version="${1:?Indicare la versione}"
-output="$root/../releases-linux"
+output="$root/artifacts/linux-packages"
 mkdir -p "$root/bin/linux-smoke"
 export NAVIFOX_DATA_DIR="$(mktemp -d)"
 export NAVIFOX_LANGUAGE=it
