@@ -137,7 +137,8 @@ public partial class ObjectsView : UserControl
             {
                 foreach (var column in ObjectsGrid.Columns)
                 {
-                    column.MaxWidth = column.Header as string == "Nome" ? 420 : 320;
+                    // I limiti sono definiti nello XAML prima che le colonne vengano collegate alla griglia.
+                    // Cambiare MaxWidth qui può generare una larghezza infinita per una colonna ancora Star.
                     column.Width = DataGridLength.Auto;
                 }
                 foreach (var scroll in ObjectsGrid.GetVisualDescendants().OfType<ScrollViewer>()) scroll.Offset = default;

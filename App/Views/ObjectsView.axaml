@@ -78,7 +78,7 @@
               CanUserReorderColumns="True" CanUserResizeColumns="True" CanUserSortColumns="True" RowHeight="26"
               SelectionMode="Extended" IsVisible="{Binding ShowDetail}">
       <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Nome" Width="260" SortMemberPath="Name">
+        <DataGridTemplateColumn Header="Nome" Width="260" MaxWidth="420" SortMemberPath="Name">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:ObjectRowViewModel">
               <StackPanel Orientation="Horizontal" Spacing="7" Margin="8,0" VerticalAlignment="Center">
@@ -90,32 +90,32 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Righe" Width="120" SortMemberPath="RowsValue">
+        <DataGridTemplateColumn Header="Righe" Width="120" MaxWidth="320" SortMemberPath="RowsValue">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:ObjectRowViewModel">
               <TextBlock Text="{Binding Rows}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0" ToolTip.Tip="{Binding RowsTip}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Auto Increment" Width="135" SortMemberPath="AutoIncrementValue">
+        <DataGridTemplateColumn Header="Auto Increment" Width="135" MaxWidth="320" SortMemberPath="AutoIncrementValue">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:ObjectRowViewModel">
               <TextBlock Text="{Binding AutoIncrement}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Data modifica" Binding="{Binding Modified}" Width="150" SortMemberPath="ModifiedValue" x:DataType="vm:ObjectRowViewModel" />
-        <DataGridTemplateColumn Header="Dimensione dati" Width="135" SortMemberPath="DataSizeValue">
+        <DataGridTextColumn Header="Data modifica" Binding="{Binding Modified}" Width="150" MaxWidth="320" SortMemberPath="ModifiedValue" x:DataType="vm:ObjectRowViewModel" />
+        <DataGridTemplateColumn Header="Dimensione dati" Width="135" MaxWidth="320" SortMemberPath="DataSizeValue">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:ObjectRowViewModel">
               <TextBlock Text="{Binding DataSize}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Engine" Binding="{Binding Engine}" Width="90" x:DataType="vm:ObjectRowViewModel" />
+        <DataGridTextColumn Header="Engine" Binding="{Binding Engine}" Width="90" MaxWidth="320" x:DataType="vm:ObjectRowViewModel" />
 
-        <DataGridTextColumn Header="Dettagli" Binding="{Binding Detail}" Width="380" x:DataType="vm:ObjectRowViewModel" IsVisible="False" />
-        <DataGridTextColumn Header="Commento" Binding="{Binding Comment}" Width="*" MinWidth="120" x:DataType="vm:ObjectRowViewModel" />
+        <DataGridTextColumn Header="Dettagli" Binding="{Binding Detail}" Width="320" MaxWidth="320" x:DataType="vm:ObjectRowViewModel" IsVisible="False" />
+        <DataGridTextColumn Header="Commento" Binding="{Binding Comment}" Width="*" MinWidth="120" MaxWidth="320" x:DataType="vm:ObjectRowViewModel" />
       </DataGrid.Columns>
     </DataGrid>
 
