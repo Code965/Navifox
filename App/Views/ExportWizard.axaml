@@ -114,7 +114,7 @@
             </StackPanel>
           </Grid>
           <StackPanel Spacing="8" IsVisible="{Binding IsSql}">
-            <CheckBox Content="Includi l’istruzione CREATE TABLE" IsChecked="{Binding IncludeCreateTable}" />
+            <CheckBox Content="Includi l’istruzione CREATE TABLE" IsChecked="{Binding IncludeCreateTable}" IsVisible="{Binding CanIncludeCreateTable}" />
             <StackPanel Spacing="5" Width="200" HorizontalAlignment="Left">
               <TextBlock Text="Righe per istruzione INSERT" Classes="field-label" />
               <NumericUpDown Value="{Binding SqlBatchSize}" Minimum="1" Maximum="10000" Increment="50" FormatString="0" />

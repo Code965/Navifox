@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Navifox.App.ViewModels;
 
 namespace Navifox.App.Views;
@@ -24,6 +25,16 @@ public partial class QueryPageView : UserControl
         SqlEditor.SnippetLookup = name => Services.SnippetStore.Find(name)?.Body;
         ResultGrid.SelectionChanged += (_, _) => UpdateSelectionSummary();
         ResultGrid.CurrentCellChanged += (_, _) => UpdateSelectionSummary();
+        InitDatabasePicker();
+        CopyResultsButton.Click += (_, _) => _ = CopyResultRowsAsync();
+        ExportResultsButton.Click += OnExportResults;
+        ResultGrid.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Source is TextBox || e.Key != Key.C || e.KeyModifiers != KeyModifiers.Control) return;
+            e.Handled = true;
+            if (ResultGrid.SelectedItems.Count > 1) _ = CopyResultRowsAsync();
+            else _ = CopyResultCellAsync();
+        }, RoutingStrategies.Tunnel);
         RunButton.Click += (_, _) => Run(RunMode.Auto);
         RunSelectionItem.Click += (_, _) => Run(RunMode.Selection);
         RunCurrentItem.Click += (_, _) => Run(RunMode.Current);
@@ -112,6 +123,96 @@ public partial class QueryPageView : UserControl
     {
         if (_viewModel is not { } vm) return;
         ResultGridBuilder.Rebuild(ResultGrid, vm.Columns, filterText: vm.QuickFilterText, onFilter: vm.SetQuickFilter);
+    }
+
+    private void InitDatabasePicker()
+    {
+        DatabaseButton.Flyout!.Opened += (_, _) =>
+        {
+            if (_viewModel is null) return;
+            _viewModel.DatabaseSearchText = string.Empty;
+            DatabaseList.SelectedItem = _viewModel.SelectedDatabase;
+            Dispatcher.UIThread.Post(() => DatabaseSearchBox.Focus(), DispatcherPriority.Input);
+        };
+        DatabaseSearchBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Down && DatabaseList.ItemCount > 0)
+            {
+                if (DatabaseList.SelectedIndex < 0) DatabaseList.SelectedIndex = 0;
+                DatabaseList.Focus();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter)
+            {
+                ChooseDatabase(DatabaseList.SelectedItem as string ?? _viewModel?.FilteredDatabases.FirstOrDefault());
+                e.Handled = true;
+            }
+        };
+        DatabaseList.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            ChooseDatabase(DatabaseList.SelectedItem as string);
+            e.Handled = true;
+        };
+        DatabaseList.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && (e.Source as Avalonia.Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is string database)
+                ChooseDatabase(database);
+        }, RoutingStrategies.Bubble);
+    }
+
+    private void ChooseDatabase(string? database)
+    {
+        if (_viewModel is null || database is null) return;
+        _viewModel.SelectedDatabase = database;
+        DatabaseButton.Flyout?.Hide();
+        SqlEditor.Focus();
+    }
+
+    private void OnCopyResultCell(object? sender, RoutedEventArgs e) => _ = CopyResultCellAsync();
+    private void OnCopyResultRows(object? sender, RoutedEventArgs e) => _ = CopyResultRowsAsync();
+    private void OnCopyResultsWithHeaders(object? sender, RoutedEventArgs e) => _ = CopyResultRowsAsync(headers: true);
+    private void OnCopyAllResults(object? sender, RoutedEventArgs e) => _ = CopyResultRowsAsync(all: true, headers: true);
+
+    private async Task CopyResultCellAsync()
+    {
+        if (_viewModel is not { } vm || ResultGrid.SelectedItem is not TableRowViewModel row || ResultGrid.CurrentColumn?.Tag is not int index
+            || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(row.IsNull(index) ? string.Empty : row.TextAt(index));
+            await clipboard.FlushAsync();
+            vm.StatusMessage = "Valore copiato.";
+        }
+        catch (Exception error) { vm.StatusMessage = "Impossibile copiare i risultati: " + error.Message; }
+    }
+
+    private async Task CopyResultRowsAsync(bool all = false, bool headers = false)
+    {
+        if (_viewModel is not { } vm || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        var selected = all ? [] : ResultGrid.SelectedItems.OfType<TableRowViewModel>().ToArray();
+        if (vm.CopyResultRows(selected) is not { } rows) return;
+        try
+        {
+            // Una SELECT può avere intestazioni duplicate: il testo le conserva, il formato tipizzato richiede nomi univoci.
+            if (rows.Columns.Distinct(StringComparer.Ordinal).Count() == rows.Columns.Length)
+            {
+                var data = Services.RowsClipboard.Create(rows, headers);
+                try { await clipboard.SetDataAsync(data); }
+                catch { ((IAsyncDataTransfer)data).Dispose(); throw; }
+            }
+            else await clipboard.SetTextAsync(rows.ToTsv(headers));
+            await clipboard.FlushAsync();
+            vm.StatusMessage = $"Copiate {rows.Rows.Length:N0} righe · {rows.Columns.Length} colonne.";
+        }
+        catch (Exception error) { vm.StatusMessage = "Impossibile copiare i risultati: " + error.Message; }
+    }
+
+    private async void OnExportResults(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not { } vm) return;
+        try { await vm.ExportResultsAsync(ResultGrid.SelectedItems.OfType<TableRowViewModel>().ToArray()); }
+        catch (Exception error) { vm.StatusMessage = "Impossibile esportare i risultati: " + error.Message; }
     }
 
     /// <summary>Più righe selezionate: conteggio, somma, media, min e max della colonna corrente.</summary>

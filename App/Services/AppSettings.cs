@@ -18,6 +18,8 @@ public sealed class AppSettings
     public int QueryMaxRows { get; set; } = 1000;
     public bool ShowTreeOnStartup { get; set; } = true;
     public bool ShowInfoOnStartup { get; set; } = true;
+    public double TreePanelWidth { get; set; } = 280;
+    public double InfoPanelWidth { get; set; } = 300;
     /// <summary>Controlla gli aggiornamenti all'avvio.</summary>
     public bool CheckUpdatesOnStartup { get; set; } = true;
     /// <summary>Versione per cui l'utente ha scelto «Salta questa versione»: all'avvio non si mostra la finestra.</summary>

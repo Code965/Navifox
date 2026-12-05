@@ -1998,5 +1998,14 @@
  "Aggiungi i dati": "Append data",
  "Struttura e dati (script)": "Structure and data (script)",
  "Solo struttura (script)": "Structure only (script)",
- "Solo dati (script)": "Data only (script)"
+ "Solo dati (script)": "Data only (script)",
+ "Seleziona o cerca un database": "Select or search for a database",
+ "Filtra database…": "Filter databases…",
+ "Copia valore": "Copy value",
+ "Copia con intestazioni": "Copy with headers",
+ "Copia tutti i risultati": "Copy all results",
+ "Esporta risultati…": "Export results…",
+ "Copia i valori delle righe selezionate (Ctrl+C nella griglia)": "Copy values from selected rows (Ctrl+C in the grid)",
+ "Esporta i risultati già caricati della SELECT": "Export the loaded SELECT results",
+ "Valore copiato.": "Value copied."
 }

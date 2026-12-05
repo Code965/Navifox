@@ -29,6 +29,12 @@ public partial class MainWindow : Window
             if (args.PropertyName == nameof(MainWindowViewModel.IsTreeVisible)) SetPanelVisible(0, 1, viewModel.IsTreeVisible, ref _treeWidth);
             else if (args.PropertyName == nameof(MainWindowViewModel.IsInfoVisible)) SetPanelVisible(4, 3, viewModel.IsInfoVisible, ref _infoWidth);
         };
+        _treeWidth = new GridLength(PanelWidth(Services.AppSettings.Current.TreePanelWidth, 280));
+        _infoWidth = new GridLength(PanelWidth(Services.AppSettings.Current.InfoPanelWidth, 300));
+        MainGrid.ColumnDefinitions[0].Width = _treeWidth;
+        MainGrid.ColumnDefinitions[4].Width = _infoWidth;
+        SetPanelVisible(0, 1, viewModel.IsTreeVisible, ref _treeWidth);
+        SetPanelVisible(4, 3, viewModel.IsInfoVisible, ref _infoWidth);
         // Casella di rinomina appena comparsa: cursore dentro e testo selezionato.
         TextBox.IsVisibleProperty.Changed.AddClassHandler<TextBox>((box, e) =>
         {
@@ -143,7 +149,14 @@ public partial class MainWindow : Window
             _closeConfirmed = true;
             Close();
         };
-        Closing += (_, e) => { if (!e.Cancel) viewModel.SaveSession(); };
+        Closing += (_, e) =>
+        {
+            if (e.Cancel) return;
+            var settings = Services.AppSettings.Current;
+            settings.TreePanelWidth = PanelWidth(viewModel.IsTreeVisible ? MainGrid.ColumnDefinitions[0].ActualWidth : _treeWidth.Value, 280);
+            settings.InfoPanelWidth = PanelWidth(viewModel.IsInfoVisible ? MainGrid.ColumnDefinitions[4].ActualWidth : _infoWidth.Value, 300);
+            viewModel.SaveSession();
+        };
         RecentMenu.SubmenuOpened += (_, _) =>
         {
             var items = new List<object>();
@@ -360,6 +373,8 @@ public partial class MainWindow : Window
 
     private GridLength _treeWidth = new(280);
     private GridLength _infoWidth = new(300);
+
+    private static double PanelWidth(double value, double fallback) => double.IsFinite(value) && value >= 100 ? Math.Clamp(value, 100, 800) : fallback;
 
     /// <summary>Nasconde o mostra una colonna laterale ricordandone la larghezza.</summary>
     private void SetPanelVisible(int column, int splitter, bool visible, ref GridLength saved)

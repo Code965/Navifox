@@ -49,7 +49,7 @@
             </Button>
           </WrapPanel>
           <Grid ColumnDefinitions="300,200,Auto" ColumnSpacing="6" VerticalAlignment="Center">
-            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="30" MinHeight="30" Padding="10,0" VerticalContentAlignment="Center" FontSize="12.5">
+            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Stretch" Height="30" MinHeight="30" Padding="10,0" VerticalContentAlignment="Center" FontSize="12.5">
               <!-- Nella casella chiusa una sola riga (badge · nome · dialetto/host), alta come la casella del database. -->
               <ComboBox.SelectionBoxItemTemplate>
                 <DataTemplate x:DataType="m:ConnectionProfile">
@@ -72,13 +72,27 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Databases}" SelectedItem="{Binding SelectedDatabase, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="30" MinHeight="30" Padding="10,0" VerticalContentAlignment="Center" FontSize="12.5" PlaceholderText="(nessun database)">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <StackPanel Orientation="Horizontal" Spacing="7"><c:NfIcon Kind="database" Width="14" Height="14" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="{Binding .}" /></StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+            <Button x:Name="DatabaseButton" Grid.Column="1" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="30" MinHeight="30" Padding="10,0" FontSize="12.5" ToolTip.Tip="Seleziona o cerca un database">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                <c:NfIcon Kind="database" Width="14" Height="14" Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding DatabaseLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <c:NfIcon Grid.Column="2" Kind="chevron-down" Width="12" Height="12" />
+              </Grid>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <Grid RowDefinitions="Auto,*" MinWidth="260" MaxWidth="440" MaxHeight="380" RowSpacing="5">
+                    <TextBox x:Name="DatabaseSearchBox" Text="{Binding DatabaseSearchText, Mode=TwoWay}" Watermark="Filtra database…" FontSize="12" />
+                    <ListBox x:Name="DatabaseList" Grid.Row="1" ItemsSource="{Binding FilteredDatabases}" MaxHeight="320" Background="Transparent">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <StackPanel Orientation="Horizontal" Spacing="7"><c:NfIcon Kind="database" Width="13" Height="13" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="{Binding .}" FontSize="12" /></StackPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </Grid>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
               <Button x:Name="RunButton" Classes="objbar" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Esegui (Ctrl+Invio o F5) · con una selezione esegue solo quella">
                 <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="play" Classes="objbar-icon run" /><TextBlock Text="Esegui" FontWeight="SemiBold" /></StackPanel>
@@ -136,6 +150,16 @@
       <TabControl Grid.Row="3" SelectedIndex="{Binding ResultTabIndex, Mode=TwoWay}" Classes="workspace" Padding="0">
         <TabItem Header="Risultato">
           <DockPanel>
+            <Border DockPanel.Dock="Top" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button x:Name="CopyResultsButton" Classes="objbar" IsEnabled="{Binding HasResults}" ToolTip.Tip="Copia i valori delle righe selezionate (Ctrl+C nella griglia)">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="copy" /><TextBlock Text="Copia righe" /></StackPanel>
+                </Button>
+                <Button x:Name="ExportResultsButton" Classes="objbar" IsEnabled="{Binding HasResults}" ToolTip.Tip="Esporta i risultati già caricati della SELECT">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="export" /><TextBlock Text="Esporta risultati…" /></StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
             <!-- Più istruzioni con risultati: una linguetta per ciascuna -->
             <ListBox DockPanel.Dock="Top" Classes="result-sets" ItemsSource="{Binding ResultSets}" SelectedItem="{Binding SelectedResultSet, Mode=TwoWay}"
                      IsVisible="{Binding HasManyResults}">
@@ -147,7 +171,18 @@
               </ListBox.ItemTemplate>
             </ListBox>
             <DataGrid x:Name="ResultGrid" Classes="nf-grid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
-                      CanUserReorderColumns="True" CanUserResizeColumns="True" CanUserSortColumns="False" />
+                      CanUserReorderColumns="True" CanUserResizeColumns="True" CanUserSortColumns="False" SelectionMode="Extended">
+              <DataGrid.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Copia valore" Click="OnCopyResultCell" InputGesture="Ctrl+C" />
+                  <MenuItem Header="Copia righe" Click="OnCopyResultRows" />
+                  <MenuItem Header="Copia con intestazioni" Click="OnCopyResultsWithHeaders" />
+                  <MenuItem Header="Copia tutti i risultati" Click="OnCopyAllResults" />
+                  <Separator />
+                  <MenuItem Header="Esporta risultati…" Click="OnExportResults" />
+                </ContextMenu>
+              </DataGrid.ContextMenu>
+            </DataGrid>
           </DockPanel>
         </TabItem>
         <TabItem Header="Grafico">

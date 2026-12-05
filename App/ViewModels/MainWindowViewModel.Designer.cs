@@ -10,6 +10,7 @@ public partial class MainWindowViewModel
     public void ReactivateNode(TreeNodeViewModel node)
     {
         if (node.IsPlaceholder || node != SelectedNode) return;
+        if (node.Kind is TreeNodeKind.Connection or TreeNodeKind.Group) { ShowConnectionHome(); return; }
         if (node.Kind is TreeNodeKind.Category or TreeNodeKind.Database or TreeNodeKind.Schema) _ = ActivateNodeAsync(node);
     }
 

@@ -8,11 +8,11 @@ public static class RowsClipboard
 {
     public static DataFormat<byte[]> Format { get; } = DataFormat.CreateBytesApplicationFormat(GridRowsClipboard.Format);
 
-    public static DataTransfer Create(GridRowsClipboard rows)
+    public static DataTransfer Create(GridRowsClipboard rows, bool headers = true)
     {
         rows.Validate();
         var item = new DataTransferItem();
-        item.SetText(rows.ToTsv());
+        item.SetText(rows.ToTsv(headers));
         item.Set(Format, Encoding.UTF8.GetBytes(rows.Serialize()));
         var data = new DataTransfer();
         data.Add(item);

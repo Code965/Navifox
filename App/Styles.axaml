@@ -113,7 +113,7 @@
   </Style>
   <Style Selector="TextBlock.tree-label">
     <Setter Property="Foreground" Value="{DynamicResource BodyTextBrush}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="12" />
   </Style>
   <Style Selector="TextBlock.tree-label.placeholder">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
@@ -446,7 +446,7 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
   <Style Selector="TextBlock.tree-label.connection">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
   <!-- ═════════ Criteri di filtro ═════════ -->

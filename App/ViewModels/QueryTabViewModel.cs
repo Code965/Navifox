@@ -46,6 +46,10 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
 
     public IReadOnlyList<ConnectionProfile> Profiles { get; }
     public ObservableCollection<string> Databases { get; } = [];
+    public BulkObservableCollection<string> FilteredDatabases { get; } = [];
+    [ObservableProperty] private string _databaseSearchText = string.Empty;
+    public string DatabaseLabel => SelectedDatabase ?? "(nessun database)";
+    private int _databaseLoadVersion;
     [ObservableProperty] private ConnectionProfile? _selectedProfile;
     [ObservableProperty] private string? _selectedDatabase;
     [ObservableProperty] private string? _filePath;
@@ -134,12 +138,22 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
         if (_initializing) return;
         _schemaCache.Clear();
         _schemaLoads.Clear();
+        _initializing = true;
+        Databases.Clear();
+        FilteredDatabases.ReplaceAll([]);
+        SelectedDatabase = null;
+        Schema = null;
+        OtherNames = [];
+        DatabaseSearchText = string.Empty;
+        _initializing = false;
+        OnPropertyChanged(nameof(DatabaseLabel));
         _ = LoadDatabasesAsync(null);
         RefreshTitle();
     }
 
     partial void OnSelectedDatabaseChanged(string? value)
     {
+        OnPropertyChanged(nameof(DatabaseLabel));
         if (_initializing) return;
         RefreshTitle();
         _ = LoadSchemaAsync();
@@ -156,27 +170,41 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
 
     private async Task LoadDatabasesAsync(string? select)
     {
+        var version = ++_databaseLoadVersion;
+        var profile = _profile;
         try
         {
-            var names = await _databaseAccess.ListDatabasesAsync(_profile, CancellationToken.None);
+            var names = await _databaseAccess.ListDatabasesAsync(profile, CancellationToken.None);
+            if (version != _databaseLoadVersion || profile.Id != _profile.Id) return;
             _initializing = true;
             Databases.Clear();
             foreach (var name in names) Databases.Add(name);
             SelectedDatabase = select is not null && Databases.Contains(select) ? select
                 : SelectedDatabase is { } current && Databases.Contains(current) ? current
-                : string.IsNullOrWhiteSpace(_profile.DefaultDatabase) ? null : _profile.DefaultDatabase;
+                : profile.DefaultDatabase is { } preferred && Databases.Contains(preferred) ? preferred : null;
             _initializing = false;
             // La ComboBox azzera la selezione quando l'elenco viene ricaricato: si riallinea esplicitamente.
             OnPropertyChanged(nameof(SelectedDatabase));
+            OnPropertyChanged(nameof(DatabaseLabel));
+            ApplyDatabaseFilter();
             OtherNames = names;
             RefreshTitle();
             await LoadSchemaAsync();
         }
         catch (Exception exception)
         {
+            if (version != _databaseLoadVersion || profile.Id != _profile.Id) return;
             _initializing = false;
             StatusMessage = $"Impossibile leggere i database: {exception.Message}";
         }
+    }
+
+    partial void OnDatabaseSearchTextChanged(string value) => ApplyDatabaseFilter();
+
+    private void ApplyDatabaseFilter()
+    {
+        var search = DatabaseSearchText.Trim();
+        FilteredDatabases.ReplaceAll(Databases.Where(name => name.Contains(search, StringComparison.OrdinalIgnoreCase)));
     }
 
     // ───────────── Autocompletamento ─────────────
@@ -188,10 +216,11 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
 
     private async Task LoadSchemaAsync()
     {
+        var profile = _profile;
         var database = SelectedDatabase;
         var schema = database is null ? null : await GetSchemaForAsync(database);
         // Cambiando database più volte, uno schema grande può arrivare dopo quello scelto per ultimo: si scarta.
-        if (string.Equals(SelectedDatabase, database, StringComparison.OrdinalIgnoreCase)) Schema = schema;
+        if (profile.Id == _profile.Id && string.Equals(SelectedDatabase, database, StringComparison.OrdinalIgnoreCase)) Schema = schema;
     }
 
     public async Task<SchemaModel?> GetSchemaForAsync(string database)
@@ -251,6 +280,7 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
 
     partial void OnSelectedResultSetChanged(ResultSetTab? value)
     {
+        OnPropertyChanged(nameof(HasResults));
         if (value is null) return;
         _quickFilters.Clear();
         _quickFilterTexts.Clear();

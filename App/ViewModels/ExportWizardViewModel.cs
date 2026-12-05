@@ -35,10 +35,12 @@ public partial class ExportWizardViewModel : ObservableObject
     private readonly string _selectAllSql;
     private readonly IReadOnlyList<TableRowViewModel> _page;
     private readonly IReadOnlyList<TableRowViewModel> _selected;
+    private readonly IReadOnlyList<TableRowViewModel>? _resultRows;
     private CancellationTokenSource? _running;
 
     public ExportWizardViewModel(IDatabaseAccessService databaseAccess, IDialogService dialogs, ConnectionProfile profile, string database, string schema, string table,
-        IReadOnlyList<ColumnInfo> columns, string selectAllSql, IReadOnlyList<TableRowViewModel> page, IReadOnlyList<TableRowViewModel> selected, long totalRows)
+        IReadOnlyList<ColumnInfo> columns, string selectAllSql, IReadOnlyList<TableRowViewModel> page, IReadOnlyList<TableRowViewModel> selected, long totalRows,
+        IReadOnlyList<TableRowViewModel>? resultRows = null)
     {
         _databaseAccess = databaseAccess;
         _dialogs = dialogs;
@@ -50,6 +52,7 @@ public partial class ExportWizardViewModel : ObservableObject
         _selectAllSql = selectAllSql;
         _page = page;
         _selected = selected;
+        _resultRows = resultRows;
         TotalRows = totalRows;
         foreach (var column in columns) Columns.Add(new SelectableColumn(column.Name, column.DataType));
         _selectedFormat = Formats.First(format => format.Format == ExportFormat.Csv);
@@ -131,8 +134,10 @@ public partial class ExportWizardViewModel : ObservableObject
     public bool IsJson => SelectedFormat.Format == ExportFormat.Json;
     public bool HasHeaderOption => SelectedFormat.Format is ExportFormat.Csv or ExportFormat.Text or ExportFormat.Html or ExportFormat.Excel;
     public string FormatHint => SelectedFormat.IsAvailable ? string.Empty : "Questo formato arriverà in una fase successiva.";
-    public string AllLabel => $"Tutti i record (filtro e ordinamento correnti){(TotalRows >= 0 ? $" · {TotalRows:N0}" : string.Empty)}";
-    public string PageLabel => $"Solo la pagina visualizzata · {_page.Count:N0}";
+    public bool CanIncludeCreateTable => _resultRows is null;
+    public string AllLabel => _resultRows is not null ? $"Tutti i risultati caricati · {_resultRows.Count:N0}"
+        : $"Tutti i record (filtro e ordinamento correnti){(TotalRows >= 0 ? $" · {TotalRows:N0}" : string.Empty)}";
+    public string PageLabel => _resultRows is not null ? $"Solo i risultati del filtro rapido · {_page.Count:N0}" : $"Solo la pagina visualizzata · {_page.Count:N0}";
     public string SelectedLabel => $"Solo le righe selezionate · {_selected.Count:N0}";
     public bool HasSelection => _selected.Count > 0;
     public string Summary => BuildSummary();
@@ -243,7 +248,7 @@ public partial class ExportWizardViewModel : ObservableObject
         {
             var provider = _databaseAccess.Provider(_profile);
             string? ddl = null;
-            if (IsSql && IncludeCreateTable)
+            if (IsSql && IncludeCreateTable && CanIncludeCreateTable)
             {
                 await using var connection = await _databaseAccess.OpenAsync(_profile, _database, token);
                 ddl = (await provider.GetDdlAsync(connection, _database, _schema, _table, false, token)).Create;
@@ -282,12 +287,12 @@ public partial class ExportWizardViewModel : ObservableObject
     private async IAsyncEnumerable<IReadOnlyList<object?>> SelectRows(int[] indexes, [EnumeratorCancellation] CancellationToken token)
     {
         IReadOnlyList<object?> Project(IReadOnlyList<object?> row) => indexes.Select(index => index < row.Count ? row[index] : null).ToArray();
-        if (Scope == "all")
+        if (Scope == "all" && _resultRows is null)
         {
             await foreach (var row in _databaseAccess.StreamQueryAsync(_profile, _database, _selectAllSql, _ => { }, token)) yield return Project(row);
             yield break;
         }
-        foreach (var row in Scope == "page" ? _page : _selected)
+        foreach (var row in Scope == "all" ? _resultRows! : Scope == "page" ? _page : _selected)
         {
             token.ThrowIfCancellationRequested();
             if (!row.IsDeleted) yield return Project(row.Values);

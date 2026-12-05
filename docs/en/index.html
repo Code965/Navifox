@@ -243,8 +243,9 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
   .btn, .gallery a.frame { transition: none; }
 }
 </style>
+<link rel="stylesheet" href="../assets/back-to-top.css">
 </head>
-<body>
+<body id="top">
 <div class="page">
 
 <!-- NAVIGATION -->
@@ -665,6 +666,10 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
 </footer>
 </div>
 
+<a id="back-to-top" class="back-to-top" href="#top" aria-label="Back to top" title="Back to top" hidden>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12 6-6 6 6M12 6v14"/></svg>
+</a>
+<script src="../assets/back-to-top.js" defer></script>
 <script>
 // Version and size from the latest GitHub release (the values written in the page stay if the request fails).
 fetch('https://api.github.com/repos/Code965/Navifox/releases/latest')

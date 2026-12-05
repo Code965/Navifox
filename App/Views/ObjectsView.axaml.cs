@@ -132,6 +132,16 @@ public partial class ObjectsView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(ObjectsTabViewModel.Source))
+            Dispatcher.UIThread.Post(() =>
+            {
+                foreach (var column in ObjectsGrid.Columns)
+                {
+                    column.MaxWidth = column.Header as string == "Nome" ? 420 : 320;
+                    column.Width = DataGridLength.Auto;
+                }
+                foreach (var scroll in ObjectsGrid.GetVisualDescendants().OfType<ScrollViewer>()) scroll.Offset = default;
+            }, DispatcherPriority.Background);
         if (args.PropertyName != nameof(ObjectsTabViewModel.IsSearchOpen)) return;
         if (_viewModel?.IsSearchOpen == true) Dispatcher.UIThread.Post(() => SearchBox.Focus(), DispatcherPriority.Input);
     }

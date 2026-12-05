@@ -107,6 +107,15 @@ public partial class ObjectsTabViewModel : WorkspaceTabViewModel
 
     public void Show(TreeNodeViewModel category, IEnumerable<ObjectRowViewModel> rows, string? selectName = null)
     {
+        var changed = Source != category;
+        if (changed)
+        {
+            SearchText = string.Empty;
+            IsSearchOpen = false;
+            SelectedObject = null;
+            SortKey = string.Empty;
+            SortDescending = false;
+        }
         Source = category;
         ImportCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsTableList));
@@ -127,18 +136,25 @@ public partial class ObjectsTabViewModel : WorkspaceTabViewModel
         OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ShowDetail));
         OnPropertyChanged(nameof(ShowList));
+        if (changed) OnPropertyChanged(nameof(Source));
     }
 
     public void Clear()
     {
         Source = null;
+        SelectedObject = null;
+        IsLoading = false;
+        SearchText = string.Empty;
+        IsSearchOpen = false;
         _all = [];
         Title = "Oggetti";
         Context = "Seleziona un database o la voce «Tabelle» nell’albero.";
+        ImportCommand.NotifyCanExecuteChanged();
         ApplyFilter();
         OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ShowDetail));
         OnPropertyChanged(nameof(ShowList));
+        OnPropertyChanged(nameof(Source));
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();

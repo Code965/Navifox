@@ -63,13 +63,26 @@ public partial class MainWindowViewModel : ObservableObject
         ObjectsTab.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(ObjectsTabViewModel.SelectedObject)) UpdateInfoTarget();
+            if (args.PropertyName is nameof(ObjectsTabViewModel.HasSource)) OnPropertyChanged(nameof(ShowWelcome));
         };
     }
 
     /// <summary>Pannello informazioni a destra (proprietà e DDL).</summary>
     public InfoPanelViewModel Info { get; } = null!;
-    [ObservableProperty] private bool _isTreeVisible = true;
-    [ObservableProperty] private bool _isInfoVisible = true;
+    [ObservableProperty] private bool _isTreeVisible = AppSettings.Current.ShowTreeOnStartup;
+    [ObservableProperty] private bool _isInfoVisible = AppSettings.Current.ShowInfoOnStartup;
+
+    partial void OnIsTreeVisibleChanged(bool value)
+    {
+        AppSettings.Current.ShowTreeOnStartup = value;
+        AppSettings.Current.Save();
+    }
+
+    partial void OnIsInfoVisibleChanged(bool value)
+    {
+        AppSettings.Current.ShowInfoOnStartup = value;
+        AppSettings.Current.Save();
+    }
 
     [RelayCommand]
     private void ToggleTree() => IsTreeVisible = !IsTreeVisible;
@@ -77,7 +90,11 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ToggleInfo() => IsInfoVisible = !IsInfoVisible;
 
-    partial void OnSelectedTabChanged(WorkspaceTabViewModel? value) => UpdateInfoTarget();
+    partial void OnSelectedTabChanged(WorkspaceTabViewModel? value)
+    {
+        UpdateInfoTarget();
+        OnPropertyChanged(nameof(ShowWelcome));
+    }
 
     /// <summary>Sceglie cosa mostrare nel pannello informazioni: tabella aperta, oggetto selezionato o nodo dell albero.</summary>
     private void UpdateInfoTarget()
@@ -134,13 +151,19 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsBackupActive => ActiveCategory == "Backup";
 
     public int ConnectionCount => _connectedProfiles.Count;
-    public bool ShowWelcome => Profiles.Count == 0;
+    public bool ShowWelcome => SelectedTab == ObjectsTab && ObjectsTab.Source is null;
     public bool HasTreeFilter => SearchText.Trim().Length > 0;
 
     partial void OnSelectedNodeChanged(TreeNodeViewModel? value)
     {
         if (value is null || value.IsPlaceholder || _restoringSelection) return;
         _hiddenSelection = null;
+        if (ObjectsTab.Source is { } source && (source.Profile?.Id != value.Profile?.Id || source.Database != value.Database || source.Schema != value.Schema))
+        {
+            _pendingCategory = null;
+            SelectedObjectRows = [];
+            ObjectsTab.Clear();
+        }
         UpdateInfoTarget();
         _ = ActivateAndRefreshInfoAsync(value, SelectionToken(value));
     }
@@ -240,10 +263,22 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var connection = SelectedNode is null ? null : ConnectionOf(SelectedNode);
         if (connection?.Profile is null) return;
+        foreach (var loading in connection.SelfAndDescendants().ToArray())
+            if (_nodeLoads.Remove(loading, out var cancellation))
+            {
+                cancellation.Cancel();
+                loading.IsLoading = false;
+            }
+        _pendingCategory = null;
+        _restoringSelection = true;
+        try { SelectedNode = connection; }
+        finally { _restoringSelection = false; }
         connection.Reset();
         _connectedProfiles.Remove(connection.Profile.Id);
         OnPropertyChanged(nameof(ConnectionCount));
-        if (ObjectsTab.Source is { } source && ConnectionOf(source) == connection) ObjectsTab.Clear();
+        ShowConnectionHome();
+        UpdateActiveContext(connection);
+        UpdateInfoTarget();
         StatusMessage = $"Disconnesso da «{connection.Name}».";
     }
 
@@ -385,16 +420,17 @@ public partial class MainWindowViewModel : ObservableObject
         switch (node.Kind)
         {
             case TreeNodeKind.Connection:
+                ShowConnectionHome();
                 await EnsureLoadedAsync(node, token);
-                if (SelectedNode != node) return;
-                if (node.IsLoaded) node.IsExpanded = true;
+                break;
+            case TreeNodeKind.Group:
+                ShowConnectionHome();
                 break;
             case TreeNodeKind.Database:
             case TreeNodeKind.Schema:
                 await EnsureLoadedAsync(node, token);
                 // Nel frattempo l'utente è passato ad altro: non si riapre né si mostra questo database.
                 if (SelectedNode != node) return;
-                if (node.IsLoaded) node.IsExpanded = true;
                 if (FindTablesCategory(node) is { } tables)
                 {
                     ActiveCategory = "Tabelle";
@@ -430,6 +466,14 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Ultima categoria richiesta nella scheda Oggetti: un caricamento più vecchio che finisce dopo non la sovrascrive.</summary>
     private TreeNodeViewModel? _pendingCategory;
 
+    private void ShowConnectionHome()
+    {
+        _pendingCategory = null;
+        SelectedObjectRows = [];
+        ObjectsTab.Clear();
+        SelectedTab = ObjectsTab;
+    }
+
     /// <param name="owner">Nodo selezionato che ha chiesto l'elenco: se la selezione cambia nel frattempo, il risultato non si mostra.</param>
     private async Task ShowCategoryAsync(TreeNodeViewModel category, TreeNodeViewModel? owner = null, CancellationToken token = default)
     {
@@ -461,6 +505,8 @@ public partial class MainWindowViewModel : ObservableObject
     private void OnNodeExpandRequested(TreeNodeViewModel node) => _ = EnsureLoadedAsync(node);
 
     /// <summary>Carica pigramente i figli di un nodo (connessione, database, schema, categoria).</summary>
+    private readonly Dictionary<TreeNodeViewModel, CancellationTokenSource> _nodeLoads = [];
+
     private async Task EnsureLoadedAsync(TreeNodeViewModel node, CancellationToken selectionToken = default)
     {
         if (node.IsLoaded || node.Profile is null) return;
@@ -472,6 +518,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (selectionToken.IsCancellationRequested) return;
         var profile = node.Profile;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_treeOperations.Token, selectionToken);
+        _nodeLoads[node] = linked;
         var token = linked.Token;
         node.BeginLoad();
         BeginTreeLoad();
@@ -483,6 +530,7 @@ public partial class MainWindowViewModel : ObservableObject
                 case TreeNodeKind.Connection:
                 {
                     var databases = await _databaseAccess.ListDatabasesAsync(profile, token);
+                    token.ThrowIfCancellationRequested();
                     node.SetChildren(databases.Select(database => new TreeNodeViewModel(database, "database", TreeNodeKind.Database, profile, database)));
                     _connectedProfiles.Add(profile.Id);
                     RememberConnection(profile);
@@ -497,6 +545,7 @@ public partial class MainWindowViewModel : ObservableObject
                 case TreeNodeKind.Database:
                 {
                     var schemas = await _databaseAccess.ListSchemasAsync(profile, node.Database!, token);
+                    token.ThrowIfCancellationRequested();
                     node.SetChildren(schemas.Select(schema => new TreeNodeViewModel(schema, "layers", TreeNodeKind.Schema, profile, node.Database, schema)));
                     StatusMessage = $"{schemas.Count} schemi in {node.Database}";
                     break;
@@ -507,6 +556,7 @@ public partial class MainWindowViewModel : ObservableObject
                 case TreeNodeKind.Category when node.SchemaKind is { } schemaKind:
                 {
                     var items = await _databaseAccess.ListSchemaObjectsAsync(profile, node.Database!, node.Schema!, schemaKind, token);
+                    token.ThrowIfCancellationRequested();
                     node.Objects = items;
                     node.SetChildren(items.Select(info => new TreeNodeViewModel(info.Name, ObjectRowViewModel.GlyphFor(info.Kind), TreeNodeKind.DbObject, profile, node.Database, node.Schema, node.Category) { Info = info }));
                     break;
@@ -517,6 +567,7 @@ public partial class MainWindowViewModel : ObservableObject
                 case TreeNodeKind.Category when node.IsObjectCategory:
                 {
                     var all = await _databaseAccess.ListTablesAsync(profile, node.Database!, node.Schema!, token);
+                    token.ThrowIfCancellationRequested();
                     var wanted = node.Category == "Viste" ? "VIEW" : "TABLE";
                     var objects = all.Where(item => item.Kind.Contains(wanted, StringComparison.OrdinalIgnoreCase)
                                                     && (wanted == "VIEW" || !item.Kind.Contains("VIEW", StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -532,6 +583,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
+            if (!_nodeLoads.TryGetValue(node, out var active) || active != linked) return;
             node.Reset();
             // Annullato perché si è scelto un altro database: nessun messaggio, si ricarica alla prossima apertura.
             if (!selectionToken.IsCancellationRequested) StatusMessage = "Operazione annullata.";
@@ -543,7 +595,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            node.IsLoading = false;
+            if (_nodeLoads.TryGetValue(node, out var active) && active == linked)
+            {
+                _nodeLoads.Remove(node);
+                node.IsLoading = false;
+            }
             EndTreeLoad();
         }
     }

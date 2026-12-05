@@ -96,11 +96,12 @@ public sealed partial class WorkflowTests
 
     public class TreeAccessProbe : DispatchProxy
     {
+        public Func<ConnectionProfile, CancellationToken, Task<IReadOnlyList<string>>> ListDatabases { get; set; } = (_, _) => Task.FromException<IReadOnlyList<string>>(new TimeoutException("Timeout del server"));
         public Func<CancellationToken, Task<IReadOnlyList<DatabaseObjectInfo>>> ListTables { get; set; } = _ => Task.FromResult<IReadOnlyList<DatabaseObjectInfo>>([]);
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
             "ListTablesAsync" => ListTables((CancellationToken)args![3]!),
-            "ListDatabasesAsync" => Task.FromException<IReadOnlyList<string>>(new TimeoutException("Timeout del server")),
+            "ListDatabasesAsync" => ListDatabases((ConnectionProfile)args![0]!, (CancellationToken)args[1]!),
             "GetPropertiesAsync" => Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]),
             _ => throw new NotSupportedException(method?.Name)
         };

@@ -1,0 +1,20 @@
+.back-to-top {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ff8a47;
+  border-radius: 12px;
+  background: #e8590c;
+  color: #fff;
+  box-shadow: 0 4px 20px #0006;
+  text-decoration: none;
+}
+.back-to-top[hidden] { display: none; }
+.back-to-top:hover { background: #c94b07; }
+.back-to-top:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
