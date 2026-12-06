@@ -9,6 +9,40 @@ namespace Navifox.AppTests;
 public sealed partial class WorkflowTests
 {
     [Fact]
+    public void LaChatRicordaLaVisibilitaESiAlternaAlleInformazioniSenzaCambiareLaPreferenza()
+    {
+        var oldChat = AppSettings.Current.ShowChatOnStartup;
+        var oldInfo = AppSettings.Current.ShowInfoOnStartup;
+        try
+        {
+            var (window, _) = CreateTreeWindow();
+            window.IsChatVisible = false;
+            window.IsInfoVisible = false;
+            window.ToggleChatCommand.Execute(null);
+            Assert.True(window.IsRightPanelVisible);
+            Assert.False(window.IsInfoPanelActive);
+            Assert.False(window.IsInfoVisible);
+            AppSettings.Load();
+            var (reopened, _) = CreateTreeWindow();
+            Assert.True(reopened.IsChatVisible);
+            Assert.False(reopened.IsInfoVisible);
+            reopened.ToggleInfoCommand.Execute(null);
+            Assert.False(reopened.IsChatVisible);
+            Assert.True(reopened.IsInfoPanelActive);
+            reopened.ToggleChatCommand.Execute(null);
+            reopened.Chat.CloseCommand.Execute(null);
+            Assert.True(reopened.IsInfoPanelActive);
+            Assert.True(reopened.IsInfoVisible);
+        }
+        finally
+        {
+            AppSettings.Current.ShowChatOnStartup = oldChat;
+            AppSettings.Current.ShowInfoOnStartup = oldInfo;
+            AppSettings.Current.Save();
+        }
+    }
+
+    [Fact]
     public void LaVisibilitaDiEntrambeLeSidebarRestaSalvataAlRiavvio()
     {
         var settings = AppSettings.Current;

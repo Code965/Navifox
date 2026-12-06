@@ -124,7 +124,14 @@ Funziona con il fornitore che preferisci (Strumenti › Opzioni › Assistente S
 e i **modelli in locale** con [Ollama](https://ollama.com/) o [LM Studio](https://lmstudio.ai/), senza chiave e senza inviare nulla fuori dal computer.
 Il pulsante «Carica modelli» legge l'elenco dei modelli direttamente dal fornitore.
 
-Vengono inviate solo la query e la struttura (nomi di tabelle e colonne), mai i dati delle righe.
+La **terza icona in basso a destra**, con il chatbot, apre una chat in cui scegliere fornitore e modello,
+scrivere domande e continuare la conversazione. **Invio** invia il messaggio, **Maiusc+Invio** va a capo.
+Puoi interrompere la risposta, copiarla o iniziare una nuova chat. La conversazione resta in memoria durante
+la sessione; apertura e larghezza del pannello vengono ricordate anche al riavvio.
+
+La chat invia i messaggi al fornitore selezionato. La spunta **«Includi schema e query correnti»** condivide anche
+il dialetto, la struttura del database e il testo dell'editor; è disattivata inizialmente. I risultati delle griglie
+non vengono inclusi automaticamente. I comandi dell'assistente SQL nell'editor condividono la query e la struttura.
 Le chiavi sono salvate cifrate sul computer, una per fornitore.
 
 ### Struttura del database

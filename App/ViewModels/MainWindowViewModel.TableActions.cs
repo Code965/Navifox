@@ -170,6 +170,7 @@ public partial class MainWindowViewModel
                     RequestInlineRename(node);
                     return;
                 case "info":
+                    IsChatVisible = false;
                     IsInfoVisible = true;
                     SelectedNode = node;
                     UpdateInfoTarget();

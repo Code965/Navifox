@@ -27,14 +27,16 @@ public partial class MainWindow : Window
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainWindowViewModel.IsTreeVisible)) SetPanelVisible(0, 1, viewModel.IsTreeVisible, ref _treeWidth);
-            else if (args.PropertyName == nameof(MainWindowViewModel.IsInfoVisible)) SetPanelVisible(4, 3, viewModel.IsInfoVisible, ref _infoWidth);
+            else if (args.PropertyName is nameof(MainWindowViewModel.IsRightPanelVisible) or nameof(MainWindowViewModel.IsChatVisible)) UpdateRightPanel(viewModel);
         };
         _treeWidth = new GridLength(PanelWidth(Services.AppSettings.Current.TreePanelWidth, 280));
         _infoWidth = new GridLength(PanelWidth(Services.AppSettings.Current.InfoPanelWidth, 300));
+        _chatWidth = new GridLength(PanelWidth(Services.AppSettings.Current.ChatPanelWidth, 420));
         MainGrid.ColumnDefinitions[0].Width = _treeWidth;
         MainGrid.ColumnDefinitions[4].Width = _infoWidth;
         SetPanelVisible(0, 1, viewModel.IsTreeVisible, ref _treeWidth);
-        SetPanelVisible(4, 3, viewModel.IsInfoVisible, ref _infoWidth);
+        UpdateRightPanel(viewModel);
+        Closed += (_, _) => viewModel.Chat.Dispose();
         // Casella di rinomina appena comparsa: cursore dentro e testo selezionato.
         TextBox.IsVisibleProperty.Changed.AddClassHandler<TextBox>((box, e) =>
         {
@@ -154,7 +156,9 @@ public partial class MainWindow : Window
             if (e.Cancel) return;
             var settings = Services.AppSettings.Current;
             settings.TreePanelWidth = PanelWidth(viewModel.IsTreeVisible ? MainGrid.ColumnDefinitions[0].ActualWidth : _treeWidth.Value, 280);
-            settings.InfoPanelWidth = PanelWidth(viewModel.IsInfoVisible ? MainGrid.ColumnDefinitions[4].ActualWidth : _infoWidth.Value, 300);
+            CaptureRightPanelWidth();
+            settings.InfoPanelWidth = PanelWidth(_infoWidth.Value, 300);
+            settings.ChatPanelWidth = PanelWidth(_chatWidth.Value, 420);
             viewModel.SaveSession();
         };
         RecentMenu.SubmenuOpened += (_, _) =>
@@ -373,6 +377,25 @@ public partial class MainWindow : Window
 
     private GridLength _treeWidth = new(280);
     private GridLength _infoWidth = new(300);
+    private GridLength _chatWidth = new(420);
+    private bool _rightVisible;
+    private bool _rightChat;
+
+    private void CaptureRightPanelWidth()
+    {
+        if (!_rightVisible) return;
+        var width = new GridLength(PanelWidth(MainGrid.ColumnDefinitions[4].Width.Value, _rightChat ? 420 : 300));
+        if (_rightChat) _chatWidth = width; else _infoWidth = width;
+    }
+
+    private void UpdateRightPanel(MainWindowViewModel model)
+    {
+        CaptureRightPanelWidth();
+        _rightVisible = model.IsRightPanelVisible;
+        _rightChat = model.IsChatVisible;
+        MainGrid.ColumnDefinitions[4].Width = _rightVisible ? (_rightChat ? _chatWidth : _infoWidth) : new GridLength(0);
+        MainGrid.ColumnDefinitions[3].Width = new GridLength(_rightVisible ? 6 : 0);
+    }
 
     private static double PanelWidth(double value, double fallback) => double.IsFinite(value) && value >= 100 ? Math.Clamp(value, 100, 800) : fallback;
 

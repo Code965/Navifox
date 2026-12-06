@@ -74,6 +74,7 @@ public static class NfIcons
         ["file-code"] = "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M10 12.5 8 15l2 2.5 M14 12.5l2 2.5-2 2.5",
         ["file-text"] = "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8",
         ["terminal"] = "M4 17l6-6-6-6 M12 19h8",
+        ["bot"] = "M12 3v3 M10 3h4 M5 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z M3 12H1 M23 12h-2 M8 11v3 M16 11v3 M9 17h6",
         ["list"] = "M3 12h.01 M3 18h.01 M3 6h.01 M8 12h13 M8 18h13 M8 6h13",
         // azioni
         ["plus"] = "M5 12h14 M12 5v14",

@@ -173,6 +173,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void ShowInfoSection(string? section)
     {
+        IsChatVisible = false;
         IsInfoVisible = true;
         if (section == "ddl") Info.ShowDdlCommand.Execute(null);
         else Info.ShowInfoCommand.Execute(null);

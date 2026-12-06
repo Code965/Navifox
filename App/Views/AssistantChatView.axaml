@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Navifox.App.ViewModels" xmlns:c="using:Navifox.App.Controls"
+             x:Class="Navifox.App.Views.AssistantChatView" x:DataType="vm:AssistantChatViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.chat-message.user">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+      <Setter Property="Margin" Value="26,0,0,0" />
+    </Style>
+    <Style Selector="SelectableTextBlock.chat-text">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="21" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12" RowSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+      <c:NfIcon Kind="bot" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" />
+      <TextBlock Grid.Column="1" Text="Assistente AI" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Classes="icon-button" Command="{Binding NewChatCommand}" ToolTip.Tip="Nuova chat" AutomationProperties.Name="Nuova chat">
+        <c:NfIcon Kind="plus" Width="16" Height="16" />
+      </Button>
+      <Button Grid.Column="3" Classes="icon-button" Command="{Binding CloseCommand}" ToolTip.Tip="Chiudi chat" AutomationProperties.Name="Chiudi chat">
+        <c:NfIcon Kind="x" Width="16" Height="16" />
+      </Button>
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="6">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <ComboBox x:Name="ProviderPicker" ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider, Mode=TwoWay}"
+                  IsEnabled="{Binding CanChooseModel}" HorizontalAlignment="Stretch" AutomationProperties.Name="Fornitore AI" />
+        <Button Grid.Column="1" Command="{Binding ConfigureCommand}" Classes="icon-button" ToolTip.Tip="Configura chiavi API e indirizzi" AutomationProperties.Name="Configura assistente">
+          <c:NfIcon Kind="settings" Width="16" Height="16" />
+        </Button>
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsEnabled="{Binding CanChooseModel}">
+        <AutoCompleteBox x:Name="ModelPicker" ItemsSource="{Binding Models}" Text="{Binding Model, Mode=TwoWay}"
+                         Watermark="Scegli o scrivi il modello" MinimumPrefixLength="0" FilterMode="Contains"
+                         AutomationProperties.Name="Modello AI" />
+        <Button Grid.Column="1" Classes="icon-button" Click="OnShowModels" ToolTip.Tip="Scegli modello" AutomationProperties.Name="Scegli modello">
+          <c:NfIcon Kind="chevron-down" Width="14" Height="14" />
+        </Button>
+        <Button Grid.Column="2" Command="{Binding LoadModelsCommand}" Classes="icon-button" ToolTip.Tip="Carica i modelli dal fornitore" AutomationProperties.Name="Carica modelli">
+          <c:NfIcon Kind="refresh" Width="16" Height="16" />
+        </Button>
+      </Grid>
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}"
+                 FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+    </StackPanel>
+    <Grid Grid.Row="2" MinHeight="80">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" IsVisible="{Binding IsEmpty}" Margin="14">
+        <c:NfIcon Kind="bot" Width="44" Height="44" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+        <TextBlock Text="Come posso aiutarti?" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="Scrivi una domanda, ragiona sui tuoi dati o chiedi aiuto con una query."
+                   TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+      </StackPanel>
+      <ScrollViewer x:Name="ConversationScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl ItemsSource="{Binding Messages}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChatMessageViewModel">
+              <Border Classes="chat-message" Classes.user="{Binding IsUser}" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Speaker}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  <SelectableTextBlock Classes="chat-text" Text="{Binding Text}" />
+                  <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  <Button HorizontalAlignment="Left" Classes="icon-button" Click="OnCopyMessage" IsVisible="{Binding !IsUser}"
+                          ToolTip.Tip="Copia risposta" AutomationProperties.Name="Copia risposta">
+                    <c:NfIcon Kind="copy" Width="14" Height="14" />
+                  </Button>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+    <StackPanel Grid.Row="3" Spacing="8">
+      <CheckBox Content="Includi schema e query correnti" IsChecked="{Binding IncludeContext, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}"
+                FontSize="11" ToolTip.Tip="Condivide il dialetto, lo schema del database selezionato e il testo dell'editor. I risultati delle tabelle non vengono inclusi. Il contesto già inviato resta al fornitore." />
+      <Border CornerRadius="16" Padding="12" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+          <TextBox x:Name="Composer" Grid.ColumnSpan="2" Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="68" MaxHeight="170" Watermark="Chiedi qualcosa…" Background="Transparent" BorderThickness="0"
+                   Padding="0" AutomationProperties.Name="Messaggio all'assistente" />
+          <TextBlock Grid.Row="1" Text="Invio per inviare · Maiusc+Invio a capo" FontSize="10" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+          <Button Grid.Row="1" Grid.Column="1" Command="{Binding SendCommand}" IsVisible="{Binding !IsBusy}" CornerRadius="18"
+                  Width="34" Height="34" Padding="8" Background="{DynamicResource AccentBrush}" Foreground="White"
+                  ToolTip.Tip="Invia messaggio" AutomationProperties.Name="Invia messaggio">
+            <c:NfIcon Kind="arrow-up" Width="16" Height="16" />
+          </Button>
+          <Button Grid.Row="1" Grid.Column="1" Command="{Binding StopCommand}" IsVisible="{Binding IsBusy}" CornerRadius="18"
+                  Width="34" Height="34" Padding="8" ToolTip.Tip="Interrompi risposta" AutomationProperties.Name="Interrompi risposta">
+            <c:NfIcon Kind="stop" Width="14" Height="14" />
+          </Button>
+        </Grid>
+      </Border>
+      <TextBlock Text="{Binding DestinationHint}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

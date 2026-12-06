@@ -20,6 +20,8 @@ public sealed class AppSettings
     public bool ShowInfoOnStartup { get; set; } = true;
     public double TreePanelWidth { get; set; } = 280;
     public double InfoPanelWidth { get; set; } = 300;
+    public bool ShowChatOnStartup { get; set; }
+    public double ChatPanelWidth { get; set; } = 420;
     /// <summary>Controlla gli aggiornamenti all'avvio.</summary>
     public bool CheckUpdatesOnStartup { get; set; } = true;
     /// <summary>Versione per cui l'utente ha scelto «Salta questa versione»: all'avvio non si mostra la finestra.</summary>

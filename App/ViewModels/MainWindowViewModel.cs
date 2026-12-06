@@ -59,6 +59,8 @@ public partial class MainWindowViewModel : ObservableObject
         OpenTabs.Add(ObjectsTab);
         SelectedTab = ObjectsTab;
         Info = new InfoPanelViewModel(databaseAccess);
+        Chat = new AssistantChatViewModel(new AssistantChatClient(), BuildChatContextAsync, OpenOptionsAsync);
+        Chat.CloseRequested += () => IsChatVisible = false;
         LibraryStore.QueriesChanged += OnSavedQueriesChanged;
         ObjectsTab.PropertyChanged += (_, args) =>
         {
@@ -69,8 +71,23 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Pannello informazioni a destra (proprietà e DDL).</summary>
     public InfoPanelViewModel Info { get; } = null!;
+    public AssistantChatViewModel Chat { get; }
     [ObservableProperty] private bool _isTreeVisible = AppSettings.Current.ShowTreeOnStartup;
-    [ObservableProperty] private bool _isInfoVisible = AppSettings.Current.ShowInfoOnStartup;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInfoPanelActive), nameof(IsRightPanelVisible))]
+    private bool _isInfoVisible = AppSettings.Current.ShowInfoOnStartup;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInfoPanelActive), nameof(IsRightPanelVisible))]
+    private bool _isChatVisible = AppSettings.Current.ShowChatOnStartup;
+    public bool IsInfoPanelActive => IsInfoVisible && !IsChatVisible;
+    public bool IsRightPanelVisible => IsInfoVisible || IsChatVisible;
+
+    partial void OnIsChatVisibleChanged(bool value)
+    {
+        AppSettings.Current.ShowChatOnStartup = value;
+        AppSettings.Current.Save();
+        if (value) Chat.RefreshConfiguration();
+    }
 
     partial void OnIsTreeVisibleChanged(bool value)
     {
@@ -80,6 +97,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsInfoVisibleChanged(bool value)
     {
+        if (value) IsChatVisible = false;
         AppSettings.Current.ShowInfoOnStartup = value;
         AppSettings.Current.Save();
     }
@@ -88,7 +106,14 @@ public partial class MainWindowViewModel : ObservableObject
     private void ToggleTree() => IsTreeVisible = !IsTreeVisible;
 
     [RelayCommand]
-    private void ToggleInfo() => IsInfoVisible = !IsInfoVisible;
+    private void ToggleInfo()
+    {
+        if (IsChatVisible) { IsChatVisible = false; IsInfoVisible = true; }
+        else IsInfoVisible = !IsInfoVisible;
+    }
+
+    [RelayCommand]
+    private void ToggleChat() => IsChatVisible = !IsChatVisible;
 
     partial void OnSelectedTabChanged(WorkspaceTabViewModel? value)
     {

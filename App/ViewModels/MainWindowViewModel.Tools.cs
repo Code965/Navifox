@@ -129,6 +129,7 @@ public partial class MainWindowViewModel
         _themeService.Apply(settings.Theme);
         IsDarkTheme = _themeService.IsDark;
         TableTabViewModel.SetDefaults(settings.LimitRecords, settings.PageSize);
+        Chat.RefreshConfiguration();
     }
 
     [RelayCommand]

@@ -25,7 +25,7 @@ public sealed record AssistantProvider(string Name, string BaseUrl, bool NeedsKe
 /// Funziona con Claude (API Anthropic) e con qualsiasi servizio compatibile OpenAI: OpenAI, Google Gemini, Mistral, Groq,
 /// OpenRouter, DeepSeek, xAI e i modelli locali di Ollama o LM Studio. Le chiavi sono salvate cifrate, una per fornitore.
 /// </summary>
-public static class SqlAssistant
+public static partial class SqlAssistant
 {
     public const string AnthropicName = "Anthropic (Claude)";
     public const string CustomName = "Personalizzato (compatibile OpenAI)";
@@ -156,15 +156,15 @@ public static class SqlAssistant
             throw new SqlAssistantException($"Assistente non configurato: {missing}. Apri Strumenti › Opzioni › Assistente SQL.");
         var system = System(kind, serverVersion);
         return provider.IsAnthropic
-            ? AskAnthropicAsync(ApiKey(provider)!, Model(provider), system, prompt, onText, cancellationToken)
-            : AskOpenAiCompatibleAsync(provider, system, prompt, onText, cancellationToken);
+            ? AskAnthropicAsync(ApiKey(provider)!, Model(provider), system, [new("user", prompt)], onText, cancellationToken)
+            : AskOpenAiCompatibleAsync(provider, Model(provider), system, [new("user", prompt)], onText, cancellationToken);
     }
 
     // ───────────── Anthropic (SDK ufficiale) ─────────────
 
-    private static async Task<string> AskAnthropicAsync(string key, string model, string system, string prompt, Action<string> onText, CancellationToken cancellationToken)
+    private static async Task<string> AskAnthropicAsync(string key, string model, string system, IReadOnlyList<AssistantChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, HttpClient? http = null)
     {
-        var client = new AnthropicClient { ApiKey = key };
+        var client = http is null ? new AnthropicClient { ApiKey = key } : new AnthropicClient { ApiKey = key, HttpClient = http };
         var parameters = new MessageCreateParams
         {
             Model = model,
@@ -173,7 +173,9 @@ public static class SqlAssistant
             // Se la richiesta viene rifiutata dai filtri di sicurezza, l'API la ripete su un modello di riserva.
             Fallbacks = new Default(),
             Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
-            Messages = [new BetaUserMessageParam { Content = prompt }],
+            Messages = messages.Select<AssistantChatMessage, BetaMessageParam>(message => message.Role == "assistant"
+                ? new BetaAssistantMessageParam { Content = message.Content }
+                : new BetaUserMessageParam { Content = message.Content }).ToArray(),
         };
         var text = new StringBuilder();
         string? stopReason = null;
@@ -204,6 +206,7 @@ public static class SqlAssistant
             throw new SqlAssistantException("L'assistente ha rifiutato questa richiesta.");
         if (stopReason is not null && stopReason.Contains("max_tokens", StringComparison.OrdinalIgnoreCase))
             text.AppendLine().Append("… (risposta troncata)");
+        if (text.Length == 0) throw new SqlAssistantException("Anthropic non ha restituito testo: controlla il modello scelto.");
         return text.ToString();
     }
 
@@ -222,22 +225,21 @@ public static class SqlAssistant
         return request;
     }
 
-    private static async Task<string> AskOpenAiCompatibleAsync(AssistantProvider provider, string system, string prompt, Action<string> onText, CancellationToken cancellationToken)
+    private static async Task<string> AskOpenAiCompatibleAsync(AssistantProvider provider, string model, string system, IReadOnlyList<AssistantChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, HttpClient? http = null)
     {
+        var history = new JsonArray { new JsonObject { ["role"] = "system", ["content"] = system } };
+        foreach (var message in messages)
+            history.Add(new JsonObject { ["role"] = message.Role, ["content"] = message.Content });
         var body = new JsonObject
         {
-            ["model"] = Model(provider),
+            ["model"] = model,
             ["stream"] = true,
-            ["messages"] = new JsonArray
-            {
-                new JsonObject { ["role"] = "system", ["content"] = system },
-                new JsonObject { ["role"] = "user", ["content"] = prompt },
-            },
+            ["messages"] = history,
         };
         using var request = Request(HttpMethod.Post, provider, "/chat/completions");
         request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         HttpResponseMessage response;
-        try { response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken); }
+        try { response = await (http ?? Http).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken); }
         catch (HttpRequestException exception)
         {
             throw new SqlAssistantException(provider.IsLocal
@@ -258,7 +260,11 @@ public static class SqlAssistant
                 if (data == "[DONE]") break;
                 try
                 {
-                    var choice = JsonNode.Parse(data)?["choices"]?[0];
+                    var json = JsonNode.Parse(data);
+                    if (json?["error"] is { } error)
+                        throw new SqlAssistantException(error["message"]?.GetValue<string>() ?? "Il fornitore ha interrotto la risposta.");
+                    if (json?["choices"] is not JsonArray { Count: > 0 } choices) continue;
+                    var choice = choices[0];
                     if (choice?["delta"]?["content"]?.GetValue<string>() is { Length: > 0 } chunk)
                     {
                         text.Append(chunk);
@@ -304,7 +310,7 @@ public static class SqlAssistant
             try
             {
                 var client = new AnthropicClient { ApiKey = string.IsNullOrWhiteSpace(key) ? ApiKey(provider) : key };
-                var page = await client.Models.List();
+                var page = await client.Models.List(cancellationToken: cancellationToken);
                 return page.Items.Select(m => m.ID).ToArray();
             }
             catch (AnthropicApiException exception) { throw new SqlAssistantException($"Anthropic: {exception.Message}"); }

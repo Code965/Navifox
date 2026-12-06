@@ -95,7 +95,8 @@
             </MenuItem>
             <MenuItem Header="Pannello informazioni">
               <MenuItem.Icon><c:NfIcon Kind="panel-right" Classes="menu-icon" /></MenuItem.Icon>
-              <MenuItem Header="Mostra pannello informazioni" ToggleType="CheckBox" IsChecked="{Binding IsInfoVisible, Mode=TwoWay}" InputGesture="Ctrl+Shift+I" />
+              <MenuItem Header="Mostra pannello informazioni" ToggleType="CheckBox" IsChecked="{Binding IsInfoPanelActive, Mode=OneWay}" Command="{Binding ToggleInfoCommand}" InputGesture="Ctrl+Shift+I" />
+              <MenuItem Header="Mostra chat AI" ToggleType="CheckBox" IsChecked="{Binding IsChatVisible, Mode=OneWay}" Command="{Binding ToggleChatCommand}" />
               <Separator />
               <MenuItem Header="Informazioni" Command="{Binding ShowInfoSectionCommand}" CommandParameter="info" />
               <MenuItem Header="DDL" Command="{Binding ShowInfoSectionCommand}" CommandParameter="ddl" />
@@ -352,9 +353,12 @@
       </Border>
 
       <!-- Pannello informazioni -->
-      <GridSplitter Grid.Column="3" Width="6" Background="Transparent" ResizeDirection="Columns" IsVisible="{Binding IsInfoVisible}" />
-      <Border Grid.Column="4" IsVisible="{Binding IsInfoVisible}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-        <views:InfoPanelView DataContext="{Binding Info}" />
+      <GridSplitter Grid.Column="3" Width="6" Background="Transparent" ResizeDirection="Columns" IsVisible="{Binding IsRightPanelVisible}" />
+      <Border Grid.Column="4" IsVisible="{Binding IsRightPanelVisible}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+        <Grid>
+          <Grid IsVisible="{Binding IsInfoPanelActive}"><views:InfoPanelView DataContext="{Binding Info}" /></Grid>
+          <Grid IsVisible="{Binding IsChatVisible}"><views:AssistantChatView DataContext="{Binding Chat}" /></Grid>
+        </Grid>
       </Border>
     </Grid>
 
@@ -371,8 +375,11 @@
           <ToggleButton Classes="panel-toggle" IsChecked="{Binding IsTreeVisible, Mode=TwoWay}" ToolTip.Tip="Mostra/nascondi il pannello connessioni (Ctrl+Maiusc+L)">
             <c:NfIcon Kind="panel-left" Width="15" Height="15" />
           </ToggleButton>
-          <ToggleButton Classes="panel-toggle" IsChecked="{Binding IsInfoVisible, Mode=TwoWay}" ToolTip.Tip="Mostra/nascondi il pannello informazioni (Ctrl+Maiusc+I)">
+          <ToggleButton Classes="panel-toggle" IsChecked="{Binding IsInfoPanelActive, Mode=OneWay}" Command="{Binding ToggleInfoCommand}" ToolTip.Tip="Mostra/nascondi il pannello informazioni (Ctrl+Maiusc+I)">
             <c:NfIcon Kind="panel-right" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton x:Name="ChatToggle" Classes="panel-toggle" IsChecked="{Binding IsChatVisible, Mode=OneWay}" Command="{Binding ToggleChatCommand}" ToolTip.Tip="Apri/chiudi la chat AI" AutomationProperties.Name="Chat AI">
+            <c:NfIcon Kind="bot" Width="16" Height="16" />
           </ToggleButton>
         </StackPanel>
       </Grid>
