@@ -125,6 +125,7 @@ h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 22px; 
 .ai-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
 .ai-list li { display: flex; gap: 14px; align-items: flex-start; font-size: 16px; line-height: 1.55; color: var(--text-2); }
 .ai-list svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent-2); }
+.ai-list kbd { padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-family: var(--mono); font-size: 13px; color: var(--text); }
 .providers { display: flex; flex-wrap: wrap; gap: 8px; }
 .callout { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; border-radius: 14px; background: var(--ok-soft); color: #BDEBD3; font-size: 15px; line-height: 1.55; }
 .callout svg { flex: 0 0 auto; color: var(--ok); margin-top: 1px; }
@@ -267,7 +268,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
 <!-- HERO -->
 <section class="wrap hero">
   <div class="hero-text">
-    <div class="pill"><span class="dot"></span><span><span data-version>v1.10.0</span> · gratuito e open source</span></div>
+    <div class="pill"><span class="dot"></span><span><span data-version>v1.13.0</span> · gratuito e open source</span></div>
     <h1>Esplora i tuoi database con il fiuto di una <span class="accent">volpe</span>.</h1>
     <p class="lead">NaviFox è il client desktop per MySQL, MariaDB, PostgreSQL, SQL Server e SQLite. Connessioni, query, struttura e dati in un'unica interfaccia veloce e chiara, in italiano e in inglese.</p>
     <div class="actions">
@@ -277,7 +278,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
       </a>
       <a class="btn btn-ghost" href="#funzionalita">Scopri le funzionalità</a>
     </div>
-    <div class="meta"><span>Versione <span data-version-plain>1.10.0</span></span><span>·</span><span>Windows e Linux 64-bit</span><span>·</span><span>Licenza GPL-3.0</span></div>
+    <div class="meta"><span>Versione <span data-version-plain>1.13.0</span></span><span>·</span><span>Windows e Linux 64-bit</span><span>·</span><span>Licenza GPL-3.0</span></div>
   </div>
 
   <div class="hero-art">
@@ -442,22 +443,25 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
     <div class="head">
       <div class="eyebrow">03 — Assistente AI</div>
       <h2>Chiedi alla volpe. In italiano.</h2>
-      <p>L'assistente conosce la struttura del database collegato e lavora con il fornitore che preferisci, anche con un modello installato sul tuo computer.</p>
+      <p>L'assistente conosce la struttura del database collegato e lavora dove serve: nell'editor, nel monitor, nel designer e negli strumenti per i dati. Scegli tu il fornitore, anche il tuo abbonamento o un modello sul tuo computer.</p>
     </div>
     <div class="ai">
       <div class="ai-text">
         <ul class="ai-list">
-          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Spiega</strong> cosa fa una query, passo per passo.</span></li>
-          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Scrive l'SQL</strong> partendo da una frase: «i 10 clienti con più ordini nel 2025».</span></li>
-          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Suggerisce indici</strong> e riscritture leggendo il piano di esecuzione.</span></li>
-          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Corregge</strong> l'ultimo errore e ti propone la query giusta.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Scrive l'SQL dove scrivi:</strong> metti la richiesta in un commento, premi <kbd>Ctrl+I</kbd> e la query compare sotto. <kbd>Tab</kbd> per accettare.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Spiega e corregge</strong> le query, propone la correzione dell'ultimo errore e converte tra MySQL, PostgreSQL, SQL Server e SQLite.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Trova cosa rallenta:</strong> legge il piano di esecuzione, le query lente e i blocchi del Monitor e suggerisce indici e riscritture.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Progetta e documenta:</strong> una tabella nuova da una descrizione a parole, i commenti mancanti, la revisione di una tabella, la spiegazione di un intero database.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Aiuta con i dati:</strong> filtri scritti a parole nella griglia, dati di prova realistici, campi personali da mascherare nei trasferimenti, colonne abbinate nell'importazione.</span></li>
+          <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><strong style="color: var(--text)">Chat sempre a portata:</strong> un pannello laterale per le domande libere, con fornitore e modello scelti dalla barra del messaggio.</span></li>
         </ul>
         <div class="providers">
-          <span class="chip">Claude</span><span class="chip">OpenAI</span><span class="chip">Gemini</span><span class="chip">Mistral</span><span class="chip">Groq</span><span class="chip">OpenRouter</span><span class="chip">DeepSeek</span><span class="chip">xAI</span><span class="chip">Ollama</span><span class="chip">LM Studio</span>
+          <span class="chip">Claude Code</span><span class="chip">Codex CLI</span><span class="chip">Gemini CLI</span><span class="chip">Claude</span><span class="chip">OpenAI</span><span class="chip">Gemini</span><span class="chip">Mistral</span><span class="chip">Groq</span><span class="chip">OpenRouter</span><span class="chip">DeepSeek</span><span class="chip">xAI</span><span class="chip">Ollama</span><span class="chip">LM Studio</span>
         </div>
+        <p class="cli-note" style="margin: 0; color: var(--text-2); font-size: 15px;">Con <strong style="color: var(--text)">Claude Code, Codex CLI o Gemini CLI</strong> usi il tuo abbonamento, senza chiave API.</p>
         <div class="callout">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <span>All'assistente vanno solo la query e i nomi di tabelle e colonne, mai i dati delle righe. Con Ollama o LM Studio nulla esce dal tuo computer.</span>
+          <span>Al modello vanno solo lo schema, l'SQL e le intestazioni dei file, mai i dati delle righe. Ogni proposta si rivede prima di applicarla e niente viene eseguito senza conferma. Con Ollama o LM Studio nulla esce dal tuo computer.</span>
         </div>
       </div>
       <div class="ai-shot">
@@ -545,14 +549,14 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
           <img src="assets/navifox-app-icon.svg" alt="">
           <div class="t">
             <div class="os">Windows</div>
-            <div class="sub"><span data-version>v1.10.0</span> · 64-bit · installer .exe</div>
+            <div class="sub"><span data-version>v1.13.0</span> · 64-bit · installer .exe</div>
           </div>
           <div class="tag tag-accent">Consigliato</div>
         </div>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Setup.exe">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
-            Scarica NaviFox <span data-version-plain>1.10.0</span>
+            Scarica NaviFox <span data-version-plain>1.13.0</span>
           </a>
           <a class="btn btn-ghost" href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Portable.zip">Versione portable (.zip)</a>
         </div>
@@ -663,7 +667,7 @@ footer .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-dire
     </div>
     <div class="foot-bottom">
       <span>© 2026 NaviFox · Licenza <a href="https://github.com/Code965/Navifox/blob/master/LICENSE">GPL-3.0</a></span>
-      <span class="mono" data-version>v1.10.0</span>
+      <span class="mono" data-version>v1.13.0</span>
     </div>
   </div>
 </footer>
