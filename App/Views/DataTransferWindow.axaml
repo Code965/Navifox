@@ -273,6 +273,13 @@
               <CheckBox Classes="crit-check" Content="Maschera i dati personali riconosciuti" IsChecked="{Binding AnonymizeData, Mode=TwoWay}" IsEnabled="{Binding CopyData}" />
               <TextBlock Text="Nomi, email, telefoni e altri campi riconosciuti vengono sostituiti. Chiavi, relazioni e campi non riconosciuti restano invariati: controlla l’elenco prima di copiare o distribuire i dati. Non garantisce l’anonimizzazione completa."
                          IsVisible="{Binding AnonymizeData}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding CopyData}">
+                <Button Content="Rileva con l'IA" Command="{Binding DetectSensitiveWithAiCommand}"
+                        ToolTip.Tip="L'assistente legge solo nomi e tipi delle colonne (mai i dati) e indica altri campi personali da mascherare" />
+                <Button Content="Interrompi" Command="{Binding StopAiCommand}" IsVisible="{Binding AiBusy}" />
+              </StackPanel>
+              <TextBlock Text="{Binding AiMaskingInfo}" IsVisible="{Binding AiMaskingInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
               <CheckBox Classes="crit-check" Content="Svuota le tabelle di destinazione" IsChecked="{Binding EmptyTarget, Mode=TwoWay}" IsEnabled="{Binding !CreateTables}" IsVisible="{Binding TargetIsConnection}" />
               <CheckBox Classes="crit-check" Content="Continua in caso di errore" IsChecked="{Binding ContinueOnError, Mode=TwoWay}" IsVisible="{Binding TargetIsConnection}" />
             </StackPanel>

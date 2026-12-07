@@ -27,7 +27,13 @@ public partial class QueryTabViewModel
     {
         _lastErrorSql = sql;
         _lastError = error;
+        OnPropertyChanged(nameof(HasLastError));
+        OnPropertyChanged(nameof(LastErrorText));
     }
+
+    /// <summary>C'è un errore recente: nei Messaggi compare «Proponi correzione».</summary>
+    public bool HasLastError => _lastError is not null;
+    public string LastErrorText => _lastError is null ? string.Empty : $"Errore: {_lastError}";
 
     private bool IsMySql => _profile.Kind == DatabaseKind.MySql;
 
@@ -62,7 +68,8 @@ public partial class QueryTabViewModel
         try
         {
             var prompt = await buildPrompt();
-            if (prompt is null) { AssistantText = string.Empty; return; }
+            // Senza richiesta resta l'eventuale spiegazione scritta da buildPrompt (es. «esegui prima la query»).
+            if (prompt is null) { if (AssistantText.StartsWith("Sto pensando", StringComparison.Ordinal)) AssistantText = string.Empty; return; }
             var answer = await SqlAssistant.AskAsync(prompt, _profile.Kind, null,
                 partial => Avalonia.Threading.Dispatcher.UIThread.Post(() => AssistantText = partial), _assistantRun.Token);
             AssistantText = answer;
@@ -124,6 +131,102 @@ public partial class QueryTabViewModel
         if (_lastError is null || _lastErrorSql is null) { AssistantText = "Nessun errore recente da correggere: esegui prima la query."; return null; }
         return SqlAssistant.FixPrompt(_lastErrorSql, _lastError, await SchemaTextAsync());
     });
+
+    /// <summary>Converte la query (o la selezione) nel dialetto indicato: «MySql», «PostgreSql», «SqlServer», «Sqlite».</summary>
+    [RelayCommand]
+    private Task AssistConvertAsync(string? target)
+    {
+        if (!Enum.TryParse<DatabaseKind>(target, out var kind)) return Task.CompletedTask;
+        return RunAssistantAsync($"Conversione in {SqlAssistant.DialectName(kind)}", () =>
+        {
+            var sql = TargetSql();
+            if (sql is null) { StatusMessage = "Scrivi o seleziona l'SQL da convertire."; return Task.FromResult<string?>(null); }
+            if (kind == _profile.Kind) { AssistantText = $"La query è già in {SqlAssistant.DialectName(kind)}: scegli un altro dialetto."; return Task.FromResult<string?>(null); }
+            return Task.FromResult<string?>(AiAssist.ConvertPrompt(sql, _profile.Kind, kind));
+        });
+    }
+
+    /// <summary>Testo dell'ultima istruzione di cui si è mostrato il piano (per la spiegazione con l'IA).</summary>
+    private string? _lastPlanSql;
+
+    public bool HasPlan => PlanNodes.Count > 0;
+
+    [RelayCommand]
+    private Task AssistPlanAsync() => RunAssistantAsync("Lettura del piano di esecuzione", async () =>
+    {
+        if (PlanNodes.FirstOrDefault() is not { } root || _lastPlanSql is null)
+        {
+            AssistantText = "Premi prima «Explain» per ottenere il piano di esecuzione della query.";
+            return null;
+        }
+        return AiAssist.PlanPrompt(_lastPlanSql, AiAssist.DescribePlan(root), await SchemaTextAsync());
+    });
+
+    // ───────────── Dal testo alla query, nell'editor (Ctrl+I) ─────────────
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInlineSql))]
+    private string? _inlineSql;
+    [ObservableProperty] private string _inlineStatus = string.Empty;
+    [ObservableProperty] private bool _isInlineOpen;
+    [ObservableProperty] private bool _inlineBusy;
+    public bool HasInlineSql => !string.IsNullOrWhiteSpace(InlineSql);
+    private CancellationTokenSource? _inlineRun;
+
+    /// <summary>L'utente ha accettato la proposta: la vista la inserisce sotto il commento.</summary>
+    public event Action<string>? InlineAccepted;
+
+    /// <summary>Genera l'SQL per la richiesta scritta nel commento (o selezionata) e lo propone sopra l'editor, senza toccare il testo.</summary>
+    public async Task GenerateInlineAsync(string request)
+    {
+        request = request.Trim().TrimStart('-').Trim();
+        if (request.Length == 0) { StatusMessage = "Scrivi la richiesta in un commento (-- …) e premi Ctrl+I."; return; }
+        _inlineRun?.Cancel();
+        var run = _inlineRun = new CancellationTokenSource();
+        IsInlineOpen = true;
+        InlineSql = null;
+        if (!SqlAssistant.IsConfigured)
+        {
+            InlineStatus = $"Assistente non configurato: {SqlAssistant.MissingConfiguration(SqlAssistant.Current)}. Scegli fornitore e modello in Opzioni › Assistente SQL o nella chat AI.";
+            return;
+        }
+        InlineBusy = true;
+        InlineStatus = $"Scrivo la query per «{request}»… ({SqlAssistant.Description})";
+        try
+        {
+            var prompt = AiAssist.InlineSqlPrompt(request, await SchemaTextAsync(), SqlText);
+            var answer = await Task.Run(() => SqlAssistant.AskAsync(prompt, _profile.Kind, null,
+                partial => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_inlineRun == run) InlineSql = SqlAssistant.ExtractSql(partial) ?? partial; }), run.Token), run.Token);
+            if (_inlineRun != run) return;
+            InlineSql = SqlAssistant.ExtractSql(answer) ?? answer.Trim();
+            InlineStatus = $"Proposta per «{request}». Tab o «Inserisci» per aggiungerla sotto il commento, Esc per scartarla.";
+        }
+        catch (OperationCanceledException) { if (_inlineRun == run) { InlineStatus = "Richiesta interrotta."; InlineSql = null; } }
+        catch (Exception exception) { if (_inlineRun == run) { InlineStatus = exception.Message; InlineSql = null; } }
+        finally { if (_inlineRun == run) InlineBusy = false; }
+    }
+
+    [RelayCommand]
+    private void AcceptInline()
+    {
+        if (!HasInlineSql || InlineBusy) return;
+        var sql = InlineSql!;
+        CloseInline();
+        InlineAccepted?.Invoke(sql);
+    }
+
+    [RelayCommand]
+    private void DiscardInline() => CloseInline();
+
+    private void CloseInline()
+    {
+        _inlineRun?.Cancel();
+        _inlineRun = null;
+        InlineBusy = false;
+        IsInlineOpen = false;
+        InlineSql = null;
+        InlineStatus = string.Empty;
+    }
 
     [RelayCommand]
     private void StopAssistant() => _assistantRun?.Cancel();

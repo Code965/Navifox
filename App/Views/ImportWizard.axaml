@@ -121,7 +121,11 @@
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
           <TextBlock Text="Colonna di destinazione ← campo sorgente" Classes="field-label" VerticalAlignment="Center" />
           <Button Content="Associa per nome" Classes="objbar" Command="{Binding AutoMapCommand}" />
+          <Button Content="Associa con l'IA" Classes="objbar" Command="{Binding MapWithAiCommand}"
+                  ToolTip.Tip="L'assistente abbina i campi anche con nomi diversi; riceve solo le intestazioni del file, mai le righe" />
+          <Button Content="Interrompi" Classes="objbar" Command="{Binding StopAiCommand}" IsVisible="{Binding AiBusy}" />
           <Button Content="Azzera" Classes="objbar" Command="{Binding ClearMappingCommand}" />
+          <TextBlock Text="{Binding AiMappingInfo}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
         </StackPanel>
         <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
           <ListBox ItemsSource="{Binding Mappings}" Background="Transparent">

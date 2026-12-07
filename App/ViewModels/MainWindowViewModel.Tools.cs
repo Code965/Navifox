@@ -60,7 +60,8 @@ public partial class MainWindowViewModel
         var focus = (node ?? SelectedNode) is { Profile: { } profile } ? profile.Id : (Guid?)null;
         OpenOrSelect<ServerMonitorViewModel>(_ => true, () => new ServerMonitorViewModel(_databaseAccess, _dialogs, Profiles.ToArray(), focus)
         {
-            SelectedInterval = AppSettings.Current.MonitorInterval
+            SelectedInterval = AppSettings.Current.MonitorInterval,
+            ShowAiAnswer = (title, subtitle, kind, prompt, profile, database) => ShowAiAnswer(title, subtitle, kind, prompt, profile, database)
         });
     }
 

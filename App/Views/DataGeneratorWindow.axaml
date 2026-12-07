@@ -42,6 +42,8 @@
       <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
       <ProgressBar Value="{Binding Progress}" Minimum="0" Maximum="100" Height="4" IsVisible="{Binding IsBusy}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="Suggerisci con l'IA" Command="{Binding SuggestWithAiCommand}" ToolTip.Tip="L'assistente sceglie il generatore più realistico per ogni colonna, leggendo solo nomi e tipi" />
+        <Button Content="Interrompi IA" Command="{Binding StopAiCommand}" IsVisible="{Binding AiBusy}" />
         <Button Content="Aggiorna anteprima" Command="{Binding PreviewCommand}" />
         <Button Content="Genera" Command="{Binding GenerateCommand}" />
         <Button Content="Interrompi" Command="{Binding StopCommand}" IsVisible="{Binding IsBusy}" />

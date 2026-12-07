@@ -21,9 +21,13 @@ public sealed class DataMasker
     /// <summary>Colonne riconosciute come sensibili (nome → tipo di dato finto).</summary>
     public IReadOnlyList<(string Column, FakeKind Kind)> MaskedColumns => _masked.Select(m => (m.Column.Column.Name, m.Column.Kind)).ToArray();
 
-    /// <summary>Null se nessuna colonna della tabella è sensibile.</summary>
+    /// <summary>
+    /// Null se nessuna colonna della tabella è sensibile. <paramref name="overrides"/> aggiunge colonne indicate altrove
+    /// (es. dall'assistente) con il tipo di dato finto da usare; chiavi ed esclusioni restano comunque invariate.
+    /// </summary>
     public static DataMasker? For(IReadOnlyList<ColumnInfo> columns, IEnumerable<string>? excludedColumns = null,
-        IReadOnlyList<DesignColumn>? definitions = null, IEnumerable<string>? uniqueColumns = null, byte[]? salt = null)
+        IReadOnlyList<DesignColumn>? definitions = null, IEnumerable<string>? uniqueColumns = null, byte[]? salt = null,
+        IReadOnlyDictionary<string, FakeKind>? overrides = null)
     {
         var masked = new List<(int, GeneratorColumn)>();
         var excluded = (excludedColumns ?? []).ToHashSet(StringComparer.Ordinal);
@@ -33,8 +37,8 @@ public sealed class DataMasker
             var info = columns[i];
             if (info.IsPrimaryKey || info.IsAutoIncrement || info.IsGenerated || excluded.Contains(info.Name)) continue;
             var design = definitions?.FirstOrDefault(c => c.Name == info.Name) ?? new DesignColumn(info.Name, info.Name, BaseType(info.DataType), Length(info.DataType), NotNull: !info.IsNullable);
-            var kind = ColumnGuesser.Guess(design, isForeignKey: false);
-            if (FakeKinds.IsSensitive(kind)) masked.Add((i, new GeneratorColumn(design, kind) { IsUnique = unique.Contains(info.Name) }));
+            var kind = overrides is not null && overrides.TryGetValue(info.Name, out var chosen) ? chosen : ColumnGuesser.Guess(design, isForeignKey: false);
+            if (FakeKinds.IsSensitive(kind) || overrides?.ContainsKey(info.Name) == true) masked.Add((i, new GeneratorColumn(design, kind) { IsUnique = unique.Contains(info.Name) }));
         }
         return masked.Count == 0 ? null : new DataMasker([.. masked], salt ?? RandomNumberGenerator.GetBytes(32));
     }

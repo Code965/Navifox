@@ -108,7 +108,7 @@ public static partial class SqlAssistant
     /// <summary>Etichetta breve per l'interfaccia, es. «Ollama (locale) · llama3».</summary>
     public static string Description => $"{Current.Name} · {Model(Current)}";
 
-    private static string DialectName(DatabaseKind kind) => kind switch
+    public static string DialectName(DatabaseKind kind) => kind switch
     {
         DatabaseKind.MySql => "MySQL/MariaDB",
         DatabaseKind.SqlServer => "Microsoft SQL Server (T-SQL)",

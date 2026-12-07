@@ -117,6 +117,7 @@ public partial class ServerMonitorViewModel
         lock (_deadlocks) { deadlocks = [.. _deadlocks]; _deadlocks.Clear(); }
         Locks.Clear();
         foreach (var row in rows) Locks.Add(row);
+        OnPropertyChanged(nameof(HasLocks));
         LockInfo = rows.Count == 0 ? "Nessuna sessione in attesa di un blocco." : $"{rows.Count} sessioni in attesa · seleziona una riga e termina la sessione che blocca.";
         DeadlockInfo = string.Join("\n\n", deadlocks);
     }

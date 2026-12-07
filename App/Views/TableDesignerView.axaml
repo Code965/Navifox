@@ -39,6 +39,10 @@
           <Button Classes="objbar" Command="{Binding AddTriggerCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="plus" Classes="objbar-icon" /><TextBlock Text="Aggiungi trigger" /></StackPanel></Button>
           <Button Classes="objbar" Command="{Binding DeleteTriggerCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="trash" Classes="objbar-icon" /><TextBlock Text="Elimina trigger" /></StackPanel></Button>
         </StackPanel>
+        <Border Classes="toolbar-sep" />
+        <Button Classes="objbar" Command="{Binding DesignWithAiCommand}" IsVisible="{Binding IsNew}" ToolTip.Tip="Descrivi la tabella a parole: l'assistente propone campi, chiavi e commenti da rivedere prima di salvare"><StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="bot" Classes="objbar-icon" /><TextBlock Text="Proponi con l'IA" /></StackPanel></Button>
+        <Button Classes="objbar" Command="{Binding SuggestCommentsCommand}" IsVisible="{Binding SupportsComments}" ToolTip.Tip="L'assistente propone i commenti mancanti di tabella e campi (solo quelli vuoti)"><StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="bot" Classes="objbar-icon" /><TextBlock Text="Proponi commenti" /></StackPanel></Button>
+        <Button Classes="objbar" Command="{Binding StopAiCommand}" IsVisible="{Binding AiBusy}"><StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="stop" Classes="objbar-icon" /><TextBlock Text="Interrompi" /></StackPanel></Button>
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="70" Height="3" MinWidth="0" VerticalAlignment="Center" Margin="10,0" />
       </WrapPanel>
     </Border>

@@ -23,6 +23,9 @@
           <Button Classes="objbar" Command="{Binding CopyQueryCommand}" ToolTip.Tip="Copia la query del processo">
             <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="copy" Classes="objbar-icon" /><TextBlock Text="Copia query" /></StackPanel>
           </Button>
+          <Button Classes="objbar" Command="{Binding ExplainProcessCommand}" ToolTip.Tip="L'assistente spiega perché la query del processo selezionato è lenta e come velocizzarla">
+            <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Perché è lenta?" /></StackPanel>
+          </Button>
           <Border Classes="toolbar-sep" />
           <ToggleButton Classes="objbar" IsChecked="{Binding HideIdle, Mode=TwoWay}" ToolTip.Tip="Nascondi le sessioni inattive (Sleep / idle)">
             <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="filter" Classes="objbar-icon" /><TextBlock Text="Solo attivi" /></StackPanel>
@@ -148,6 +151,10 @@
         <Grid RowDefinitions="Auto,*,Auto">
           <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
             <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="objbar" Command="{Binding ExplainLocksCommand}" Margin="6,0,0,0"
+                      ToolTip.Tip="L'assistente spiega chi blocca chi e cosa fare (non termina nessuna sessione)">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Chi blocca chi?" /></StackPanel>
+              </Button>
               <Button DockPanel.Dock="Right" Classes="objbar" Command="{Binding KillBlockingCommand}" ToolTip.Tip="Termina la sessione che tiene il blocco (le sue modifiche non confermate vengono annullate)">
                 <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="x" Classes="objbar-icon" /><TextBlock Text="Termina la sessione che blocca" /></StackPanel>
               </Button>
@@ -177,8 +184,14 @@
       </TabItem>
       <TabItem Header="Query lente">
         <Grid RowDefinitions="Auto,*">
-          <TextBlock Text="{Binding SlowQueryInfo}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="10,6" TextWrapping="Wrap" />
-          <DataGrid Grid.Row="1" Classes="nf-grid" ItemsSource="{Binding SlowQueries}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True">
+          <DockPanel Margin="10,6">
+            <Button DockPanel.Dock="Right" Classes="objbar" Command="{Binding ExplainSlowQueryCommand}" Margin="8,0,0,0"
+                    ToolTip.Tip="Seleziona una query: l'assistente spiega perché è lenta e propone indici e riscritture">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Perché è lenta?" /></StackPanel>
+            </Button>
+            <TextBlock Text="{Binding SlowQueryInfo}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+          <DataGrid Grid.Row="1" Classes="nf-grid" ItemsSource="{Binding SlowQueries}" SelectedItem="{Binding SelectedSlowQuery, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Server" Binding="{Binding ServerName}" Width="140" x:DataType="vm:SlowQueryRow" />
               <DataGridTextColumn Header="Database" Binding="{Binding Database}" Width="110" x:DataType="vm:SlowQueryRow" />

@@ -44,6 +44,15 @@
                   <MenuItem Header="Genera SQL da una descrizione…" Command="{Binding AssistGenerateCommand}" />
                   <MenuItem x:Name="AssistOptimizeItem" Header="Ottimizza e suggerisci indici" />
                   <MenuItem Header="Correggi l'ultimo errore" Command="{Binding AssistFixCommand}" />
+                  <Separator />
+                  <MenuItem x:Name="AssistInlineItem" Header="Scrivi la query dal commento" InputGesture="Ctrl+I" />
+                  <MenuItem Header="Converti in un altro dialetto">
+                    <MenuItem Header="MySQL / MariaDB" Command="{Binding AssistConvertCommand}" CommandParameter="MySql" />
+                    <MenuItem Header="PostgreSQL" Command="{Binding AssistConvertCommand}" CommandParameter="PostgreSql" />
+                    <MenuItem Header="SQL Server" Command="{Binding AssistConvertCommand}" CommandParameter="SqlServer" />
+                    <MenuItem Header="SQLite" Command="{Binding AssistConvertCommand}" CommandParameter="Sqlite" />
+                  </MenuItem>
+                  <MenuItem Header="Spiega il piano di esecuzione" Command="{Binding AssistPlanCommand}" />
                 </MenuFlyout>
               </Button.Flyout>
             </Button>
@@ -144,6 +153,30 @@
             </StackPanel>
           </Grid>
         </Border>
+        <!-- Dal testo alla query (Ctrl+I): la proposta resta qui finché non la si inserisce o scarta -->
+        <Border x:Name="InlineBar" DockPanel.Dock="Top" IsVisible="{Binding IsInlineOpen}" Background="{DynamicResource AccentSoftBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="6" ColumnSpacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <c:NfIcon Kind="star" Width="14" Height="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding InlineStatus}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="900" />
+              <ProgressBar IsIndeterminate="True" Width="60" Height="3" MinWidth="0" IsVisible="{Binding InlineBusy}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+              <Button Classes="objbar" Command="{Binding AcceptInlineCommand}" IsEnabled="{Binding HasInlineSql}" ToolTip.Tip="Inserisci la query sotto il commento (Tab)">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="check" Classes="objbar-icon" /><TextBlock Text="Inserisci" /></StackPanel>
+              </Button>
+              <Button Classes="objbar" Command="{Binding DiscardInlineCommand}" ToolTip.Tip="Scarta la proposta (Esc)">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="x" Classes="objbar-icon" /><TextBlock Text="Scarta" /></StackPanel>
+              </Button>
+            </StackPanel>
+            <Border Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding HasInlineSql}" Background="{DynamicResource SurfaceBrush}" CornerRadius="5" Padding="8,6" MaxHeight="180">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                <SelectableTextBlock Text="{Binding InlineSql}" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12" />
+              </ScrollViewer>
+            </Border>
+          </Grid>
+        </Border>
         <c:SqlEditor x:Name="SqlEditor" Padding="6,8" />
       </DockPanel>
       <GridSplitter Grid.Row="2" Background="{DynamicResource BorderBrush}" ResizeDirection="Rows" />
@@ -202,11 +235,21 @@
           </Grid>
         </TabItem>
         <TabItem Header="Messaggi">
-          <ListBox ItemsSource="{Binding Messages}" Background="Transparent" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="x:String"><SelectableTextBlock Text="{Binding .}" TextWrapping="Wrap" /></DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+          <DockPanel>
+            <Border DockPanel.Dock="Top" IsVisible="{Binding HasLastError}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,4">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="objbar" Command="{Binding AssistFixCommand}" ToolTip.Tip="L'assistente spiega l'errore e propone la query corretta (non la esegue)">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Proponi correzione" /></StackPanel>
+                </Button>
+                <TextBlock Text="{Binding LastErrorText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}" />
+              </DockPanel>
+            </Border>
+            <ListBox ItemsSource="{Binding Messages}" Background="Transparent" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String"><SelectableTextBlock Text="{Binding .}" TextWrapping="Wrap" /></DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
         </TabItem>
         <TabItem Header="Assistente">
           <Grid RowDefinitions="Auto,*">
@@ -248,7 +291,13 @@
         <TabItem Header="Piano">
           <Grid RowDefinitions="Auto,*">
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
-              <TextBlock Text="{Binding PlanInfo}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="objbar" Command="{Binding AssistPlanCommand}" IsVisible="{Binding HasPlan}" Margin="8,0,0,0"
+                        ToolTip.Tip="L'assistente legge il piano, spiega cosa rallenta e propone gli indici (CREATE INDEX da copiare)">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Spiega con l'IA" /></StackPanel>
+                </Button>
+                <TextBlock Text="{Binding PlanInfo}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+              </DockPanel>
             </Border>
             <TreeView Grid.Row="1" ItemsSource="{Binding PlanNodes}" Margin="4" Classes="plan-tree">
               <TreeView.ItemTemplate>

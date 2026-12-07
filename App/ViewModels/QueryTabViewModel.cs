@@ -431,6 +431,8 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
             if (plan is null || ExplainPlan.Parse(_profile.Kind, plan) is not { } root) return false;
             PlanNodes.Clear();
             PlanNodes.Add(root);
+            _lastPlanSql = statement;
+            OnPropertyChanged(nameof(HasPlan));
             var expensive = root.SelfAndDescendants().Count(n => n.IsExpensive);
             PlanInfo = (expensive == 0 ? "Nessun passaggio costoso evidente." : $"{expensive} passaggi costosi in rosso (scansioni complete, ordinamenti su disco o gran parte del costo).")
                 + " Stime del server: la query non è stata eseguita.";

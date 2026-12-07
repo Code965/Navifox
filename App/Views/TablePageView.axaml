@@ -143,6 +143,11 @@
             <Button Classes="objbar" Command="{Binding ApplyFilterCommand}" IsEnabled="{Binding CanApplyFilter}" ToolTip.Tip="Applica il filtro">
               <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="check" Width="14" Height="14" StrokeWidth="2.6" /><TextBlock Text="Applica" /></StackPanel>
             </Button>
+            <Border Classes="toolbar-sep" />
+            <Button Classes="objbar" Command="{Binding FilterWithAiCommand}" ToolTip.Tip="Descrivi a parole quali righe vuoi vedere: l'assistente scrive la condizione (riceve solo nomi e tipi delle colonne, mai i dati)">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="bot" Width="14" Height="14" /><TextBlock Text="Filtra con l'IA" /></StackPanel>
+            </Button>
+            <Button Classes="objbar" Command="{Binding StopAiFilterCommand}" IsVisible="{Binding AiFilterBusy}" ToolTip.Tip="Interrompi la richiesta all'assistente"><c:NfIcon Kind="stop" Width="14" Height="14" /></Button>
           </StackPanel>
         </Border>
         <!-- maniglia: trascina su e giù per ridimensionare filtro e risultati -->

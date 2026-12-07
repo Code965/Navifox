@@ -45,6 +45,7 @@ public partial class QueryPageView : UserControl
             CaptureEditorState();
             _viewModel.AssistExplainCommand.Execute(null);
         };
+        AssistInlineItem.Click += (_, _) => StartInline();
         AssistOptimizeItem.Click += (_, _) =>
         {
             if (_viewModel is null) return;
@@ -104,6 +105,7 @@ public partial class QueryPageView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.InsertRequested -= OnInsert;
+            _viewModel.InlineAccepted -= OnInlineAccepted;
             _viewModel.Columns.CollectionChanged -= OnColumnsChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
@@ -116,6 +118,7 @@ public partial class QueryPageView : UserControl
         FitSoon();
         SqlEditor.CompletionSource = _viewModel;
         _viewModel.InsertRequested += OnInsert;
+        _viewModel.InlineAccepted += OnInlineAccepted;
         if (SqlEditor.Text != _viewModel.SqlText) SqlEditor.Text = _viewModel.SqlText;
     }
 
@@ -261,6 +264,47 @@ public partial class QueryPageView : UserControl
         var access = App.Services.GetService(typeof(Services.IDatabaseAccessService)) as Services.IDatabaseAccessService;
         if (access is null || _viewModel.SelectedProfile is not { } profile) return;
         await new MultiRunWindow(access, _viewModel.Profiles, profile, _viewModel.SelectedDatabase, sql).ShowDialog(owner);
+    }
+
+    /// <summary>Riga del commento da cui è partita la richiesta: la query va subito sotto, anche se nel frattempo si scrive altrove.</summary>
+    private AvaloniaEdit.Document.TextAnchor? _inlineAnchor;
+
+    /// <summary>Ctrl+I: la richiesta è il commento della riga corrente (-- …) oppure il testo selezionato.</summary>
+    private void StartInline()
+    {
+        if (_viewModel is null) return;
+        var document = SqlEditor.Document;
+        string request;
+        int insertAt;
+        if (SqlEditor.SelectionLength > 0)
+        {
+            request = SqlEditor.SelectedText;
+            insertAt = SqlEditor.SelectionStart + SqlEditor.SelectionLength;
+        }
+        else
+        {
+            var line = document.GetLineByOffset(SqlEditor.CaretOffset);
+            request = document.GetText(line.Offset, line.Length).Trim();
+            insertAt = line.EndOffset;
+            if (!request.StartsWith("--", StringComparison.Ordinal))
+            {
+                _viewModel.StatusMessage = "Scrivi la richiesta in un commento, es. «-- clienti di Roma con più di 3 fatture», poi premi Ctrl+I.";
+                return;
+            }
+        }
+        _inlineAnchor = document.CreateAnchor(insertAt);
+        _ = _viewModel.GenerateInlineAsync(request);
+    }
+
+    private void OnInlineAccepted(string sql)
+    {
+        var document = SqlEditor.Document;
+        var offset = _inlineAnchor is { IsDeleted: false } anchor ? anchor.Offset : SqlEditor.CaretOffset;
+        _inlineAnchor = null;
+        var text = Environment.NewLine + sql.TrimEnd() + Environment.NewLine;
+        document.Insert(offset, text);
+        SqlEditor.CaretOffset = offset + text.Length;
+        SqlEditor.Focus();
     }
 
     private void InsertSnippetText(string body)
@@ -412,6 +456,13 @@ public partial class QueryPageView : UserControl
         if (_viewModel is null) return;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        // Proposta dell'IA aperta: Tab la inserisce, Esc la scarta (il completamento automatico ha la precedenza se è aperto).
+        if (_viewModel.IsInlineOpen && e.KeyModifiers == KeyModifiers.None && !SqlEditor.IsCompletionOpen)
+        {
+            if (e.Key == Key.Tab && _viewModel.HasInlineSql && !_viewModel.InlineBusy) { _viewModel.AcceptInlineCommand.Execute(null); e.Handled = true; return; }
+            if (e.Key == Key.Escape) { _viewModel.DiscardInlineCommand.Execute(null); e.Handled = true; return; }
+        }
+        if (e.Key == Key.I && ctrl && !shift) { StartInline(); e.Handled = true; return; }
         if (e.Key == Key.Enter && ctrl && shift) { Run(RunMode.Current); e.Handled = true; }
         else if (e.Key == Key.F5 || e.Key == Key.Enter && ctrl) { Run(RunMode.Auto); e.Handled = true; }
         else if (e.Key == Key.R && ctrl) { _viewModel.ExecuteAllCommand.Execute(null); e.Handled = true; }

@@ -52,6 +52,9 @@ public sealed class SqlEditor : TextEditor
 
     private CompletionWindow? _completion;
 
+    /// <summary>Il menu di completamento automatico è aperto (Tab ed Esc sono suoi).</summary>
+    public bool IsCompletionOpen => _completion is not null;
+
     public SqlEditor()
     {
         FontFamily = new FontFamily("Cascadia Mono,Consolas,Menlo,monospace");

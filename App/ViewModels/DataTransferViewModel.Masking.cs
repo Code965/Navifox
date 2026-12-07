@@ -38,7 +38,7 @@ public partial class DataTransferViewModel
         {
             var design = definitions[table];
             var unique = design.Indexes.Where(i => i.Kind == "UNIQUE" && i.Columns.Count == 1).Select(i => i.Columns[0]);
-            var masker = DataMasker.For(columns, excluded[table], design.Columns, unique, salt);
+            var masker = DataMasker.For(columns, excluded[table], design.Columns, unique, salt, AiMaskingFor(table));
             result[table] = masker;
             AddLog($"Mascheramento {table}: " + (masker is null ? "nessun campo personale riconosciuto" : string.Join(", ", masker.MaskedColumns.Select(c => $"{c.Column} ({FakeKinds.Label(c.Kind)})"))));
         }
