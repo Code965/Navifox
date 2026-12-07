@@ -56,6 +56,7 @@ public sealed class AppSettings
     public Dictionary<string, string> AssistantKeys { get; set; } = [];
     public Dictionary<string, string> AssistantModels { get; set; } = [];
     public Dictionary<string, string> AssistantBaseUrls { get; set; } = [];
+    public Dictionary<string, string> AssistantCliPaths { get; set; } = [];
     /// <summary>Sorgente aggiornamenti; vuota = quella incorporata nella release.</summary>
     public string UpdateSource { get; set; } = string.Empty;
     /// <summary>File SQL aperti di recente (File › Apri recenti).</summary>

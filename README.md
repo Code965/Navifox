@@ -134,6 +134,36 @@ il dialetto, la struttura del database e il testo dell'editor; è disattivata in
 non vengono inclusi automaticamente. I comandi dell'assistente SQL nell'editor condividono la query e la struttura.
 Le chiavi sono salvate cifrate sul computer, una per fornitore.
 
+#### Usare i CLI con il proprio account
+
+Nel selettore dell'assistente sono disponibili anche **Codex CLI (account ChatGPT)**,
+**Gemini CLI (account Google)** e **Claude Code (CLI ufficiale)**. NaviFox avvia il programma ufficiale
+installato sul PC e usa il suo accesso, senza leggere, copiare o salvare i token del CLI.
+Le modalità API rimangono disponibili separatamente.
+
+1. Installa il CLI seguendo la guida ufficiale: [Codex](https://developers.openai.com/codex/cli/),
+   [Gemini CLI](https://geminicli.com/docs/get-started/installation/),
+   [Claude Code](https://code.claude.com/docs/en/setup).
+2. Accedi dal terminale: `codex login` per ChatGPT; `gemini` e **Login with Google** per Google;
+   `claude auth login` per Claude Code. L'accesso resta gestito dal fornitore.
+3. Nella chat scegli la corrispondente voce CLI. Il modello `default` usa la scelta predefinita del CLI;
+   puoi scrivere un modello supportato dal tuo account. Per Codex, **Carica modelli** legge anche il catalogo dell'account.
+4. Se il programma non è nel PATH, indica il percorso in **Configura CLI…**. Su Windows sono supportati
+   gli eseguibili nativi e gli shim npm ufficiali `.cmd` (richiedono Node.js).
+
+Si applicano sempre disponibilità, limiti, condizioni e modalità di fatturazione dell'account collegato al CLI.
+Per il trasporto Codex di NaviFox è richiesto l'accesso ChatGPT, senza ripiego automatico su chiavi API.
+Gemini CLI e Claude Code mantengono le proprie modalità di autenticazione e fatturazione: controllale nel CLI prima dell'uso.
+Non viene creato un proxy delle credenziali dell'abbonamento e i binari non sono inclusi né modificati da NaviFox.
+Le [regole Claude Code](https://code.claude.com/docs/en/legal-and-compliance) distinguono l'uso del binario ufficiale
+con l'account dell'utente dall'intermediazione di credenziali in applicazioni terze.
+
+La chat invia prompt e cronologia su stdin e mantiene la scelta facoltativa di condividere schema e query.
+Il CLI viene avviato in una cartella temporanea dedicata, senza passargli password o profili delle connessioni.
+Gli strumenti di esecuzione e modifica sono limitati per la modalità chat; il CLI applica anche le proprie
+impostazioni e regole amministrative. Codex usa sessioni effimere e Claude Code disattiva la persistenza della sessione;
+per gli altri dati e log si applicano le regole del CLI, oltre a quelle del fornitore.
+
 ### Struttura del database
 - **Progetta tabella**: campi, indici, chiavi esterne, trigger, opzioni, commenti, con anteprima delle istruzioni SQL.
 - Editor di viste, funzioni, procedure, trigger, eventi (MySQL) e sequenze (PostgreSQL).

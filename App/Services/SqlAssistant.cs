@@ -13,8 +13,9 @@ namespace Navifox.App.Services;
 
 /// <summary>Fornitore dell'assistente: Anthropic (SDK ufficiale) oppure un servizio compatibile con l'API OpenAI (anche in locale).</summary>
 /// <param name="DefaultModel">Modello proposto (solo per Anthropic); per gli altri si sceglie con «Carica modelli».</param>
-public sealed record AssistantProvider(string Name, string BaseUrl, bool NeedsKey, bool IsLocal, string? DefaultModel = null, string? KeyHint = null)
+public sealed record AssistantProvider(string Name, string BaseUrl, bool NeedsKey, bool IsLocal, string? DefaultModel = null, string? KeyHint = null, AssistantCliKind Cli = AssistantCliKind.None)
 {
+    public bool IsCli => Cli != AssistantCliKind.None;
     public bool IsAnthropic => Name == SqlAssistant.AnthropicName;
     public bool IsCustom => Name == SqlAssistant.CustomName;
     public override string ToString() => Name;
@@ -46,6 +47,9 @@ public static partial class SqlAssistant
         new("Ollama (locale)", "http://localhost:11434/v1", false, true),
         new("LM Studio (locale)", "http://localhost:1234/v1", false, true),
         new(CustomName, "http://localhost:8080/v1", false, false),
+        new("Codex CLI (account ChatGPT)", "", false, false, "default", Cli: AssistantCliKind.Codex),
+        new("Gemini CLI (account Google)", "", false, false, "default", Cli: AssistantCliKind.Gemini),
+        new("Claude Code (CLI ufficiale)", "", false, false, "default", Cli: AssistantCliKind.Claude),
     ];
 
     public static AssistantProvider Provider(string? name) => Providers.FirstOrDefault(p => p.Name == name) ?? Providers[0];
@@ -61,6 +65,7 @@ public static partial class SqlAssistant
     /// <summary>Chiave del fornitore (Anthropic: anche dalla vecchia impostazione o da ANTHROPIC_API_KEY).</summary>
     public static string? ApiKey(AssistantProvider provider)
     {
+        if (provider.IsCli) return null;
         var stored = AppSettings.Current.AssistantKeys.TryGetValue(provider.Name, out var value) ? value
             : provider.IsAnthropic ? AppSettings.Current.AnthropicApiKeyProtected : null;
         if (!string.IsNullOrEmpty(stored))
@@ -72,10 +77,16 @@ public static partial class SqlAssistant
         return string.IsNullOrWhiteSpace(env) ? null : env;
     }
 
-    public static void Save(AssistantProvider provider, string? key, string? model, string? baseUrl)
+    public static void Save(AssistantProvider provider, string? key, string? model, string? baseUrl, string? cliPath = null)
     {
         var settings = AppSettings.Current;
         settings.AssistantProvider = provider.Name;
+        if (provider.IsCli)
+        {
+            settings.AssistantModels[provider.Name] = string.IsNullOrWhiteSpace(model) ? "default" : model.Trim();
+            if (cliPath is not null) settings.AssistantCliPaths[provider.Name] = cliPath.Trim();
+            return;
+        }
         if (string.IsNullOrWhiteSpace(key)) settings.AssistantKeys.Remove(provider.Name);
         else settings.AssistantKeys[provider.Name] = SecretProtection.Current.Protect(key.Trim(), Entropy);
         if (provider.IsAnthropic) settings.AnthropicApiKeyProtected = null;
@@ -86,6 +97,7 @@ public static partial class SqlAssistant
     /// <summary>Cosa manca per usare l'assistente (null = pronto).</summary>
     public static string? MissingConfiguration(AssistantProvider provider)
     {
+        if (provider.IsCli && AssistantCli.Find(provider) is null) return $"CLI non trovato: {AssistantCli.SetupHint(provider)}";
         if (provider.NeedsKey && string.IsNullOrWhiteSpace(ApiKey(provider))) return $"manca la chiave API di {provider.Name}";
         if (string.IsNullOrWhiteSpace(Model(provider))) return $"scegli il modello di {provider.Name} (pulsante «Carica modelli»)";
         return null;
@@ -155,6 +167,7 @@ public static partial class SqlAssistant
         if (MissingConfiguration(provider) is { } missing)
             throw new SqlAssistantException($"Assistente non configurato: {missing}. Apri Strumenti › Opzioni › Assistente SQL.");
         var system = System(kind, serverVersion);
+        if (provider.IsCli) return new AssistantCli().SendAsync(provider, Model(provider), [new("user", prompt)], system, onText, cancellationToken);
         return provider.IsAnthropic
             ? AskAnthropicAsync(ApiKey(provider)!, Model(provider), system, [new("user", prompt)], onText, cancellationToken)
             : AskOpenAiCompatibleAsync(provider, Model(provider), system, [new("user", prompt)], onText, cancellationToken);
@@ -305,6 +318,7 @@ public static partial class SqlAssistant
     /// <summary>Modelli disponibili sul fornitore (GET /models); usati dal pulsante «Carica modelli» delle Opzioni.</summary>
     public static async Task<IReadOnlyList<string>> ListModelsAsync(AssistantProvider provider, string? key, string? baseUrl, CancellationToken cancellationToken)
     {
+        if (provider.IsCli) return await new AssistantCli().ListModelsAsync(provider, cancellationToken);
         if (provider.IsAnthropic)
         {
             try

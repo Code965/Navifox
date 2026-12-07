@@ -25,6 +25,7 @@ public static partial class SqlAssistant
     public static Task<string> ChatAsync(AssistantProvider provider, string model, IReadOnlyList<AssistantChatMessage> messages,
         string? context, Action<string> onText, CancellationToken cancellationToken, HttpClient? http = null)
     {
+        if (provider.IsCli) return new AssistantCli().SendAsync(provider, model, messages, context, onText, cancellationToken);
         if (string.IsNullOrWhiteSpace(model)) throw new SqlAssistantException("Scegli o scrivi il nome del modello prima di inviare.");
         if (provider.NeedsKey && string.IsNullOrWhiteSpace(ApiKey(provider)))
             throw new SqlAssistantException($"Manca la chiave API di {provider.Name}. Apri la configurazione dell'assistente.");

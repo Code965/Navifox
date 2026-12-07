@@ -58,11 +58,13 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     public bool IsEmpty => Messages.Count == 0;
     public bool CanChooseModel => !IsBusy;
     public bool NeedsKey => Provider.NeedsKey && !HasSavedKey();
-    public string ConfigurationHint => NeedsKey ? $"Configura la chiave API di {Provider.Name} per caricare i modelli e inviare messaggi."
+    public string ConfigurationHint => Provider.IsCli ? "Accesso gestito dal CLI ufficiale. «default» usa il modello del CLI; puoi anche scriverne il nome. Configura CLI… per percorso e accesso."
+        : NeedsKey ? $"Configura la chiave API di {Provider.Name} per caricare i modelli e inviare messaggi."
         : string.IsNullOrWhiteSpace(Model) ? "Carica i modelli con la freccia circolare oppure scrivi il nome del modello."
         : string.Empty;
     public bool HasConfigurationHint => ConfigurationHint.Length > 0;
-    public string DestinationHint => Provider.IsLocal ? "Messaggi inviati al modello locale configurato."
+    public string DestinationHint => Provider.IsCli ? "Richieste tramite il CLI ufficiale e il suo accesso. Si applicano limiti, condizioni e modalità di fatturazione del relativo account."
+        : Provider.IsLocal ? "Messaggi inviati al modello locale configurato."
         : $"Messaggi inviati a {Provider.Name}.";
 
     [ObservableProperty] private AssistantProvider _provider;

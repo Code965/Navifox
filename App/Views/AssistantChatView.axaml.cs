@@ -14,6 +14,7 @@ public partial class AssistantChatView : UserControl
     private AssistantChatViewModel? _model;
     private readonly HashSet<ChatMessageViewModel> _observed = [];
     private bool _follow = true;
+    private Flyout? _modelFlyout;
 
     public AssistantChatView()
     {
@@ -75,8 +76,18 @@ public partial class AssistantChatView : UserControl
             else if (model.IsLoadingModels && model.LoadModelsCommand.ExecutionTask is { } pending) await pending;
         }
         if (!IsEffectivelyVisible || _model != model || model.Provider != provider || model.Models.Count == 0) return;
-        ModelPicker.Focus();
-        ModelPicker.IsDropDownOpen = true;
+        _modelFlyout?.Hide();
+        var choices = new StackPanel { Spacing = 2 };
+        var flyout = new Flyout { Content = new ScrollViewer { Content = choices, MaxHeight = 320, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
+        foreach (var name in model.Models)
+        {
+            var button = new Button { Content = name, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left, MinWidth = 240 };
+            button.Click += (_, _) => { model.Model = name; flyout.Hide(); Composer.Focus(); };
+            choices.Children.Add(button);
+        }
+        _modelFlyout = flyout;
+        flyout.ShowAt(ModelPicker);
     }
 
     private async void OnCopyMessage(object? sender, RoutedEventArgs e)

@@ -12,6 +12,60 @@ namespace Navifox.AppUITests;
 
 public sealed class AssistantChatViewTests
 {
+    [AvaloniaTheory]
+    [InlineData(AssistantCliKind.Codex)]
+    [InlineData(AssistantCliKind.Gemini)]
+    [InlineData(AssistantCliKind.Claude)]
+    public void LeOpzioniCliConservanoIlPercorsoQuandoSiCambiaFornitore(AssistantCliKind kind)
+    {
+        var options = new OptionsViewModel { FocusAssistant = true };
+        var window = new OptionsWindow { DataContext = options };
+        try
+        {
+            window.Show();
+            var picker = window.FindControl<ComboBox>("AssistantProviderPicker")!;
+            var provider = SqlAssistant.Providers.Single(p => p.Cli == kind);
+            picker.SelectedItem = provider;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("default", options.AssistantModel);
+            Assert.False(window.FindControl<Grid>("AssistantKeyRow")!.IsVisible);
+            Assert.False(window.FindControl<Grid>("AssistantUrlRow")!.IsVisible);
+            Assert.True(window.FindControl<Grid>("AssistantCliRow")!.IsVisible);
+            window.FindControl<TextBox>("AssistantCliPathBox")!.Text = "/percorso/cli-test";
+            picker.SelectedItem = SqlAssistant.Provider("OpenAI");
+            picker.SelectedItem = provider;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("/percorso/cli-test", options.AssistantCliPath);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AssistantCliKind.Codex)]
+    [InlineData(AssistantCliKind.Gemini)]
+    [InlineData(AssistantCliKind.Claude)]
+    public async Task IProviderCliSiSelezionanoSenzaChiedereUnaChiaveApi(AssistantCliKind kind)
+    {
+        using var model = new AssistantChatViewModel(new LocalFakeClient(), settings: new AppSettings(), save: () => { });
+        var view = new AssistantChatView { DataContext = model };
+        var window = new Window { Content = view, Width = 440, Height = 820 };
+        try
+        {
+            window.Show();
+            view.FindControl<ComboBox>("ProviderPicker")!.SelectedItem = SqlAssistant.Providers.Single(p => p.Cli == kind);
+            if (model.LoadModelsCommand.ExecutionTask is { } loading) await loading;
+            model.Draft = "Ciao";
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(model.NeedsKey);
+            Assert.Equal("default", model.Model);
+            Assert.True(model.SendCommand.CanExecute(null));
+            Assert.Contains("CLI", model.DestinationHint);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task IlCaricamentoSincronoDelFornitoreNonOccupaIlThreadDellaChat()
     {
@@ -97,7 +151,7 @@ public sealed class AssistantChatViewTests
             Dispatcher.UIThread.RunJobs();
             var input = view.FindControl<TextBox>("Composer")!;
             Assert.True(view.FindControl<ComboBox>("ProviderPicker")!.IsEffectivelyVisible);
-            Assert.True(view.FindControl<AutoCompleteBox>("ModelPicker")!.IsEffectivelyVisible);
+            Assert.True(view.FindControl<TextBox>("ModelPicker")!.IsEffectivelyVisible);
             input.Focus();
             model.Draft = "Prima riga";
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Shift);
@@ -117,7 +171,7 @@ public sealed class AssistantChatViewTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(3, client.LastHistoryCount);
             await model.LoadModelsCommand.ExecuteAsync(null);
-            var picker = view.FindControl<AutoCompleteBox>("ModelPicker")!;
+            var picker = view.FindControl<TextBox>("ModelPicker")!;
             picker.Text = "altro-modello";
             Assert.Equal("altro-modello", model.Model);
             model.NewChatCommand.Execute(null);

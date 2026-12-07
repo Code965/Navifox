@@ -868,17 +868,28 @@ public partial class OptionsViewModel : ObservableObject
     [ObservableProperty] private string _assistantKey = string.Empty;
     [ObservableProperty] private string _assistantModel = string.Empty;
     [ObservableProperty] private string _assistantBaseUrl = string.Empty;
+    [ObservableProperty] private string _assistantCliPath = string.Empty;
     [ObservableProperty] private string _assistantStatus = string.Empty;
     [ObservableProperty] private bool _assistantBusy;
 
     /// <summary>Valori modificati per ogni fornitore (si può cambiare fornitore e tornare indietro senza perderli).</summary>
-    private readonly Dictionary<string, (string Key, string Model, string Url)> _assistantDrafts = [];
+    private readonly Dictionary<string, (string Key, string Model, string Url, string CliPath)> _assistantDrafts = [];
     private bool _loadingAssistant;
 
-    public bool AssistantShowsUrl => !AssistantProvider.IsAnthropic;
-    public bool AssistantShowsKey => !AssistantProvider.IsLocal;
+    public bool AssistantShowsUrl => !AssistantProvider.IsAnthropic && !AssistantProvider.IsCli;
+    public bool AssistantShowsKey => !AssistantProvider.IsLocal && !AssistantProvider.IsCli;
+    public bool AssistantShowsCli => AssistantProvider.IsCli;
+    public string AssistantCliHint => AssistantProvider.IsCli ? AssistantCli.SetupHint(AssistantProvider) + " Percorso vuoto = ricerca automatica nel PATH. «default» usa il modello del CLI. L'accesso resta nel CLI ufficiale." : "";
+    [RelayCommand]
+    private void OpenAssistantCliGuide()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AssistantCli.DocumentationUrl(AssistantProvider)) { UseShellExecute = true }); }
+        catch (Exception exception) { AssistantStatus = exception.Message; }
+    }
     public string AssistantKeyWatermark => AssistantProvider.KeyHint ?? (AssistantProvider.NeedsKey ? "Chiave API" : "Facoltativa");
-    public string AssistantPrivacy => AssistantProvider.IsLocal
+    public string AssistantPrivacy => AssistantProvider.IsCli
+        ? "Il CLI usa il proprio accesso e le proprie regole di conservazione, limiti e fatturazione. NaviFox non legge né salva i suoi token."
+        : AssistantProvider.IsLocal
         ? "Modello in locale: le richieste restano su questo computer."
         : "Le chiavi sono salvate cifrate solo su questo computer. Al fornitore vengono inviati la query e la struttura del database, mai i dati delle righe.";
 
@@ -891,12 +902,14 @@ public partial class OptionsViewModel : ObservableObject
         OnPropertyChanged(nameof(AssistantShowsKey));
         OnPropertyChanged(nameof(AssistantKeyWatermark));
         OnPropertyChanged(nameof(AssistantPrivacy));
+        OnPropertyChanged(nameof(AssistantShowsCli));
+        OnPropertyChanged(nameof(AssistantCliHint));
     }
 
     private void RememberAssistantDraft()
     {
         if (_loadingAssistant || AssistantProvider is null) return;
-        _assistantDrafts[AssistantProvider.Name] = (AssistantKey, AssistantModel, AssistantBaseUrl);
+        _assistantDrafts[AssistantProvider.Name] = (AssistantKey, AssistantModel, AssistantBaseUrl, AssistantCliPath);
     }
 
     private void LoadAssistantFields()
@@ -904,12 +917,13 @@ public partial class OptionsViewModel : ObservableObject
         _loadingAssistant = true;
         var provider = AssistantProvider;
         if (_assistantDrafts.TryGetValue(provider.Name, out var draft))
-            (AssistantKey, AssistantModel, AssistantBaseUrl) = draft;
+            (AssistantKey, AssistantModel, AssistantBaseUrl, AssistantCliPath) = draft;
         else
         {
             AssistantKey = SqlAssistant.ApiKey(provider) ?? string.Empty;
             AssistantModel = SqlAssistant.Model(provider);
             AssistantBaseUrl = SqlAssistant.BaseUrl(provider);
+            AssistantCliPath = AppSettings.Current.AssistantCliPaths.GetValueOrDefault(provider.Name) ?? string.Empty;
         }
         AssistantModelList.Clear();
         if (!string.IsNullOrWhiteSpace(AssistantModel)) AssistantModelList.Add(AssistantModel);
@@ -924,7 +938,11 @@ public partial class OptionsViewModel : ObservableObject
         AssistantStatus = "Caricamento dei modelli…";
         try
         {
-            var models = await SqlAssistant.ListModelsAsync(AssistantProvider, AssistantKey, AssistantBaseUrl, CancellationToken.None);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var provider = AssistantProvider;
+            var key = AssistantKey; var url = AssistantBaseUrl; var path = AssistantCliPath;
+            var models = await Task.Run(() => provider.IsCli ? new AssistantCli(executableOverride: path).ListModelsAsync(provider, timeout.Token)
+                : SqlAssistant.ListModelsAsync(provider, key, url, timeout.Token), timeout.Token).WaitAsync(timeout.Token);
             var current = AssistantModel;
             AssistantModelList.Clear();
             foreach (var model in models) AssistantModelList.Add(model);
@@ -941,19 +959,19 @@ public partial class OptionsViewModel : ObservableObject
     {
         var settings = AppSettings.Current;
         var backup = (settings.AssistantProvider, new Dictionary<string, string>(settings.AssistantKeys), new Dictionary<string, string>(settings.AssistantModels),
-            new Dictionary<string, string>(settings.AssistantBaseUrls), settings.AnthropicApiKeyProtected);
+            new Dictionary<string, string>(settings.AssistantBaseUrls), settings.AnthropicApiKeyProtected, new Dictionary<string, string>(settings.AssistantCliPaths));
         AssistantBusy = true;
         AssistantStatus = "Prova in corso…";
         try
         {
-            SqlAssistant.Save(AssistantProvider, AssistantKey, AssistantModel, AssistantBaseUrl);
-            var answer = await SqlAssistant.AskAsync("Rispondi solo con: SELECT 1;", Navifox.Core.Models.DatabaseKind.MySql, null, _ => { }, CancellationToken.None);
+            SqlAssistant.Save(AssistantProvider, AssistantKey, AssistantModel, AssistantBaseUrl, AssistantCliPath);
+            var answer = await Task.Run(() => SqlAssistant.AskAsync("Rispondi solo con: SELECT 1;", Navifox.Core.Models.DatabaseKind.MySql, null, _ => { }, CancellationToken.None));
             AssistantStatus = $"Funziona · {SqlAssistant.Model(AssistantProvider)} ha risposto: {answer.Trim().Replace('\n', ' ')[..Math.Min(80, answer.Trim().Length)]}";
         }
         catch (Exception exception) { AssistantStatus = exception.Message; }
         finally
         {
-            (settings.AssistantProvider, settings.AssistantKeys, settings.AssistantModels, settings.AssistantBaseUrls, settings.AnthropicApiKeyProtected) = backup;
+            (settings.AssistantProvider, settings.AssistantKeys, settings.AssistantModels, settings.AssistantBaseUrls, settings.AnthropicApiKeyProtected, settings.AssistantCliPaths) = backup;
             AssistantBusy = false;
         }
     }
@@ -1021,11 +1039,11 @@ public partial class OptionsViewModel : ObservableObject
         foreach (var (name, draft) in _assistantDrafts)
         {
             var provider = SqlAssistant.Provider(name);
-            if (provider != AssistantProvider) SqlAssistant.Save(provider, draft.Key, draft.Model, draft.Url);
+            if (provider != AssistantProvider) SqlAssistant.Save(provider, draft.Key, draft.Model, draft.Url, draft.CliPath);
         }
         // Se la chiave è quella di una variabile d'ambiente non la si duplica nelle impostazioni.
         var envKey = Environment.GetEnvironmentVariable(AssistantProvider.IsAnthropic ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY");
-        SqlAssistant.Save(AssistantProvider, AssistantKey == envKey ? null : AssistantKey, AssistantModel, AssistantBaseUrl);
+        SqlAssistant.Save(AssistantProvider, AssistantKey == envKey ? null : AssistantKey, AssistantModel, AssistantBaseUrl, AssistantCliPath);
         settings.Save();
         CloseRequested?.Invoke(true);
     }

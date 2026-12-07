@@ -57,9 +57,12 @@
       <Border x:Name="AssistantSection" Classes="card" Padding="14">
         <StackPanel Spacing="10">
           <TextBlock Text="ASSISTENTE SQL" Classes="field-label" />
-          <Grid ColumnDefinitions="160,*"><TextBlock Text="Fornitore" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding AssistantProviders}" SelectedItem="{Binding AssistantProvider, Mode=TwoWay}" HorizontalAlignment="Stretch" /></Grid>
-          <Grid ColumnDefinitions="160,*" IsVisible="{Binding AssistantShowsUrl}"><TextBlock Text="Indirizzo API" VerticalAlignment="Center" /><TextBox Grid.Column="1" Text="{Binding AssistantBaseUrl, Mode=TwoWay}" Watermark="https://…/v1" /></Grid>
-          <Grid ColumnDefinitions="160,*" IsVisible="{Binding AssistantShowsKey}"><TextBlock Text="Chiave API" VerticalAlignment="Center" /><TextBox Grid.Column="1" Text="{Binding AssistantKey, Mode=TwoWay}" PasswordChar="•" Watermark="{Binding AssistantKeyWatermark}" /></Grid>
+          <Grid ColumnDefinitions="160,*"><TextBlock Text="Fornitore" VerticalAlignment="Center" /><ComboBox x:Name="AssistantProviderPicker" Grid.Column="1" ItemsSource="{Binding AssistantProviders}" SelectedItem="{Binding AssistantProvider, Mode=TwoWay}" HorizontalAlignment="Stretch" /></Grid>
+          <Grid x:Name="AssistantUrlRow" ColumnDefinitions="160,*" IsVisible="{Binding AssistantShowsUrl}"><TextBlock Text="Indirizzo API" VerticalAlignment="Center" /><TextBox Grid.Column="1" Text="{Binding AssistantBaseUrl, Mode=TwoWay}" Watermark="https://…/v1" /></Grid>
+          <Grid x:Name="AssistantKeyRow" ColumnDefinitions="160,*" IsVisible="{Binding AssistantShowsKey}"><TextBlock Text="Chiave API" VerticalAlignment="Center" /><TextBox Grid.Column="1" Text="{Binding AssistantKey, Mode=TwoWay}" PasswordChar="•" Watermark="{Binding AssistantKeyWatermark}" /></Grid>
+          <Grid x:Name="AssistantCliRow" ColumnDefinitions="160,*" IsVisible="{Binding AssistantShowsCli}"><TextBlock Text="Percorso CLI" VerticalAlignment="Center" /><TextBox x:Name="AssistantCliPathBox" Grid.Column="1" Text="{Binding AssistantCliPath, Mode=TwoWay}" Watermark="Automatico (PATH), oppure percorso completo" /></Grid>
+          <TextBlock Text="{Binding AssistantCliHint}" IsVisible="{Binding AssistantShowsCli}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+          <Button Content="Guida installazione e accesso" Command="{Binding OpenAssistantCliGuideCommand}" IsVisible="{Binding AssistantShowsCli}" HorizontalAlignment="Left" Classes="small-muted" />
           <Grid ColumnDefinitions="160,*,Auto" ColumnSpacing="6">
             <TextBlock Text="Modello" VerticalAlignment="Center" />
             <ComboBox Grid.Column="1" IsEditable="True" ItemsSource="{Binding AssistantModelList}" Text="{Binding AssistantModel, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Scrivi o carica l'elenco" />
