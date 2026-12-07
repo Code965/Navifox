@@ -54,7 +54,7 @@
           <Grid ColumnDefinitions="160,*"><TextBlock Text="Aggiornamento" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding Intervals}" SelectedItem="{Binding MonitorInterval, Mode=TwoWay}" HorizontalAlignment="Stretch" /></Grid>
         </StackPanel>
       </Border>
-      <Border Classes="card" Padding="14">
+      <Border x:Name="AssistantSection" Classes="card" Padding="14">
         <StackPanel Spacing="10">
           <TextBlock Text="ASSISTENTE SQL" Classes="field-label" />
           <Grid ColumnDefinitions="160,*"><TextBlock Text="Fornitore" VerticalAlignment="Center" /><ComboBox Grid.Column="1" ItemsSource="{Binding AssistantProviders}" SelectedItem="{Binding AssistantProvider, Mode=TwoWay}" HorizontalAlignment="Stretch" /></Grid>

@@ -6,6 +6,13 @@ namespace Navifox.App.ViewModels;
 
 public partial class MainWindowViewModel
 {
+    private async Task OpenChatOptionsAsync()
+    {
+        if (!await _dialogs.ShowOptionsAsync(new OptionsViewModel { FocusAssistant = true })) return;
+        ApplySettings();
+        StatusMessage = "Opzioni salvate.";
+    }
+
     private async Task<string?> BuildChatContextAsync(CancellationToken cancellationToken)
     {
         ConnectionProfile? profile;

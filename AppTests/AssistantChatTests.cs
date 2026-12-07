@@ -44,6 +44,7 @@ public sealed partial class WorkflowTests
         using var chat = Chat(client);
         chat.Draft = "Domanda interrotta";
         var sending = chat.SendCommand.ExecuteAsync(null);
+        await client.SendStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(chat.IsBusy);
         Assert.False(chat.SendCommand.CanExecute(null));
         Assert.False(chat.NewChatCommand.CanExecute(null));
@@ -64,6 +65,7 @@ public sealed partial class WorkflowTests
         using var chat = Chat(client);
         chat.Draft = "Prima domanda";
         var sending = chat.SendCommand.ExecuteAsync(null);
+        await client.SendStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         chat.Draft = "Prossima domanda";
         chat.StopCommand.Execute(null);
         await sending;
@@ -95,6 +97,7 @@ public sealed partial class WorkflowTests
         using var chat = Chat(new FakeChatClient(), settings: settings);
         chat.Provider = SqlAssistant.Provider("Ollama (locale)");
         Assert.Equal("modello-locale", chat.Model);
+        if (chat.LoadModelsCommand.ExecutionTask is { } automatic) await automatic;
         await chat.LoadModelsCommand.ExecuteAsync(null);
         Assert.Contains("modello-disponibile", chat.Models);
         chat.RefreshConfiguration();
@@ -156,6 +159,7 @@ public sealed partial class WorkflowTests
 
 public sealed class FakeChatClient : IAssistantChatClient
 {
+    public TaskCompletionSource SendStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public List<(AssistantProvider Provider, string Model, IReadOnlyList<AssistantChatMessage> Messages, string? Context)> Calls { get; } = [];
     public bool WaitForCancellation { get; set; }
     public Exception? Error { get; set; }
@@ -163,6 +167,7 @@ public sealed class FakeChatClient : IAssistantChatClient
         string? context, Action<string> onText, CancellationToken cancellationToken)
     {
         Calls.Add((provider, model, messages, context));
+        SendStarted.TrySetResult();
         if (Error is not null) throw Error;
         onText("Ris");
         if (WaitForCancellation) await Task.Delay(Timeout.Infinite, cancellationToken);

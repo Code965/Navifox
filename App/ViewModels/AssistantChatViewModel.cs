@@ -31,10 +31,12 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _modelRequest;
     private bool _syncing;
     private bool _disposed;
+    private bool _selectionInitialized;
+    private readonly TimeSpan _modelLoadTimeout;
 
     public AssistantChatViewModel(IAssistantChatClient client,
         Func<CancellationToken, Task<string?>>? context = null, Func<Task>? configure = null,
-        Action<Action>? dispatch = null, AppSettings? settings = null, Action? save = null)
+        Action<Action>? dispatch = null, AppSettings? settings = null, Action? save = null, TimeSpan? modelLoadTimeout = null)
     {
         _client = client;
         _context = context ?? (_ => Task.FromResult<string?>(null));
@@ -42,6 +44,7 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
         _dispatch = dispatch ?? (action => { if (Dispatcher.UIThread.CheckAccess()) action(); else Dispatcher.UIThread.Post(action); });
         _settings = settings ?? AppSettings.Current;
         _save = save ?? _settings.Save;
+        _modelLoadTimeout = modelLoadTimeout ?? TimeSpan.FromSeconds(20);
         _provider = SqlAssistant.Provider(_settings.AssistantProvider);
         _model = SavedModel(_provider);
         AddCurrentModel();
@@ -53,7 +56,12 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     public ObservableCollection<ChatMessageViewModel> Messages { get; } = [];
     public event Action? CloseRequested;
     public bool IsEmpty => Messages.Count == 0;
-    public bool CanChooseModel => !IsBusy && !IsLoadingModels;
+    public bool CanChooseModel => !IsBusy;
+    public bool NeedsKey => Provider.NeedsKey && !HasSavedKey();
+    public string ConfigurationHint => NeedsKey ? $"Configura la chiave API di {Provider.Name} per caricare i modelli e inviare messaggi."
+        : string.IsNullOrWhiteSpace(Model) ? "Carica i modelli con la freccia circolare oppure scrivi il nome del modello."
+        : string.Empty;
+    public bool HasConfigurationHint => ConfigurationHint.Length > 0;
     public string DestinationHint => Provider.IsLocal ? "Messaggi inviati al modello locale configurato."
         : $"Messaggi inviati a {Provider.Name}.";
 
@@ -81,10 +89,25 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     private string SavedModel(AssistantProvider provider) => _settings.AssistantModels.TryGetValue(provider.Name, out var model)
         ? model : provider.DefaultModel ?? string.Empty;
 
+    private bool HasSavedKey() =>
+        (_settings.AssistantKeys.TryGetValue(Provider.Name, out var key) && !string.IsNullOrWhiteSpace(key))
+        || (Provider.IsAnthropic && !string.IsNullOrWhiteSpace(_settings.AnthropicApiKeyProtected))
+        || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Provider.IsAnthropic ? "ANTHROPIC_API_KEY"
+            : Provider.Name == "OpenAI" ? "OPENAI_API_KEY" : "NAVIFOX_ASSISTANT_KEY"));
+
+    private void NotifyConfiguration()
+    {
+        OnPropertyChanged(nameof(NeedsKey));
+        OnPropertyChanged(nameof(ConfigurationHint));
+        OnPropertyChanged(nameof(HasConfigurationHint));
+        SendCommand.NotifyCanExecuteChanged();
+        LoadModelsCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnProviderChanged(AssistantProvider value)
     {
         if (_syncing) return;
-        _modelRequest?.Cancel();
+        CancelModels();
         _syncing = true;
         Models.Clear();
         Model = SavedModel(value);
@@ -94,11 +117,15 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
         _save();
         Status = string.Empty;
         OnPropertyChanged(nameof(DestinationHint));
+        NotifyConfiguration();
+        _selectionInitialized = true;
+        if (CanLoadModels()) _ = LoadModelsCommand.ExecuteAsync(null);
     }
 
     partial void OnModelChanged(string value)
     {
         if (!_syncing) _settings.AssistantModels[Provider.Name] = value?.Trim() ?? string.Empty;
+        NotifyConfiguration();
     }
 
     private void AddCurrentModel()
@@ -111,7 +138,7 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
         if (IsBusy || _disposed) return;
         var provider = SqlAssistant.Provider(_settings.AssistantProvider);
         var changed = Provider != provider;
-        if (changed) _modelRequest?.Cancel();
+        if (changed) CancelModels();
         _syncing = true;
         Provider = provider;
         if (changed) Models.Clear();
@@ -119,10 +146,17 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
         AddCurrentModel();
         _syncing = false;
         OnPropertyChanged(nameof(DestinationHint));
+        NotifyConfiguration();
+        if (changed || !_selectionInitialized)
+        {
+            _selectionInitialized = true;
+            if (Models.Count == 0 && CanLoadModels()) _ = LoadModelsCommand.ExecuteAsync(null);
+        }
     }
 
-    private bool CanSend() => !_disposed && !IsBusy && !IsLoadingModels && !string.IsNullOrWhiteSpace(Draft) && !string.IsNullOrWhiteSpace(Model);
-    private bool CanConfigure() => !_disposed && !IsBusy && !IsLoadingModels;
+    private bool CanSend() => !_disposed && !IsBusy && !IsLoadingModels && !NeedsKey && !string.IsNullOrWhiteSpace(Draft) && !string.IsNullOrWhiteSpace(Model);
+    private bool CanConfigure() => !_disposed && !IsBusy;
+    private bool CanLoadModels() => CanConfigure() && !IsLoadingModels && !NeedsKey;
     private bool CanNewChat() => !_disposed && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanSend))]
@@ -152,10 +186,10 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
                 throw new SqlAssistantException("Seleziona un database o una query per condividere il contesto, oppure togli la spunta.");
             request.Token.ThrowIfCancellationRequested();
             var history = _history.Append(new AssistantChatMessage("user", prompt)).ToArray();
-            var text = await _client.SendAsync(provider, model, history, context, partial => _dispatch(() =>
+            var text = await Task.Run(() => _client.SendAsync(provider, model, history, context, partial => _dispatch(() =>
             {
                 if (_request == request && !request.IsCancellationRequested && !_disposed) answer.Text = partial;
-            }), request.Token);
+            }), request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(text)) throw new SqlAssistantException("Il modello non ha restituito una risposta testuale.");
             answer.Text = text;
@@ -198,13 +232,15 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanConfigure))]
     private async Task ConfigureAsync()
     {
+        CancelModels();
         await _configure();
         RefreshConfiguration();
     }
 
-    [RelayCommand(CanExecute = nameof(CanConfigure))]
+    [RelayCommand(CanExecute = nameof(CanLoadModels), AllowConcurrentExecutions = true)]
     private async Task LoadModelsAsync()
     {
+        if (!CanLoadModels()) return;
         var provider = Provider;
         using var request = new CancellationTokenSource();
         _modelRequest = request;
@@ -212,16 +248,33 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
         Status = "Caricamento modelli…";
         try
         {
-            var models = await _client.ListModelsAsync(provider, request.Token);
+            // Anche l'accesso al portachiavi e client che iniziano con lavoro sincrono restano fuori dal thread UI.
+            var models = await Task.Run(() => _client.ListModelsAsync(provider, request.Token), request.Token)
+                .WaitAsync(_modelLoadTimeout, request.Token);
             if (_disposed || Provider != provider || request.IsCancellationRequested) return;
             Models.Clear();
             foreach (var model in models.Distinct(StringComparer.OrdinalIgnoreCase)) Models.Add(model);
             AddCurrentModel();
-            Status = models.Count == 0 ? "Nessun modello disponibile. Puoi scriverne il nome." : $"{models.Count} modelli disponibili";
+            Status = models.Count == 0 ? "Nessun modello disponibile. Puoi scriverne il nome." : $"{models.Count} modelli disponibili. Scegline uno dalla freccia accanto al modello.";
         }
-        catch (OperationCanceledException) { if (!_disposed) Status = string.Empty; }
-        catch (Exception exception) { if (!_disposed) Status = exception.Message; }
-        finally { _modelRequest = null; IsLoadingModels = false; }
+        catch (TimeoutException) { if (_modelRequest == request && !_disposed) Status = "Il fornitore non risponde entro 20 secondi. Riprova o scegli un altro fornitore."; }
+        catch (OperationCanceledException) { }
+        catch (Exception exception) { if (_modelRequest == request && !_disposed) Status = exception.Message; }
+        finally
+        {
+            request.Cancel();
+            if (_modelRequest == request) { _modelRequest = null; IsLoadingModels = false; }
+        }
+    }
+
+    [RelayCommand]
+    private void CancelModels()
+    {
+        var request = _modelRequest;
+        _modelRequest = null;
+        request?.Cancel();
+        IsLoadingModels = false;
+        if (request is not null) Status = "Caricamento annullato. Puoi scegliere un altro fornitore o scrivere il modello.";
     }
 
     public void Dispose()

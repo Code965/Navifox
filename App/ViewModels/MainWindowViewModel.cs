@@ -59,7 +59,7 @@ public partial class MainWindowViewModel : ObservableObject
         OpenTabs.Add(ObjectsTab);
         SelectedTab = ObjectsTab;
         Info = new InfoPanelViewModel(databaseAccess);
-        Chat = new AssistantChatViewModel(new AssistantChatClient(), BuildChatContextAsync, OpenOptionsAsync);
+        Chat = new AssistantChatViewModel(new AssistantChatClient(), BuildChatContextAsync, OpenChatOptionsAsync);
         Chat.CloseRequested += () => IsChatVisible = false;
         LibraryStore.QueriesChanged += OnSavedQueriesChanged;
         ObjectsTab.PropertyChanged += (_, args) =>

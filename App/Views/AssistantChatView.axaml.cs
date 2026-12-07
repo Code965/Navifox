@@ -65,8 +65,16 @@ public partial class AssistantChatView : UserControl
     private void OnMessageChanged(object? sender, PropertyChangedEventArgs e) => ScrollToLatest();
     private void ScrollToLatest() => Dispatcher.UIThread.Post(() => { if (_follow) ConversationScroll.ScrollToEnd(); }, DispatcherPriority.Background);
 
-    private void OnShowModels(object? sender, RoutedEventArgs e)
+    private async void OnShowModels(object? sender, RoutedEventArgs e)
     {
+        if (_model is not { } model) return;
+        var provider = model.Provider;
+        if (model.Models.Count == 0)
+        {
+            if (model.LoadModelsCommand.CanExecute(null)) await model.LoadModelsCommand.ExecuteAsync(null);
+            else if (model.IsLoadingModels && model.LoadModelsCommand.ExecutionTask is { } pending) await pending;
+        }
+        if (!IsEffectivelyVisible || _model != model || model.Provider != provider || model.Models.Count == 0) return;
         ModelPicker.Focus();
         ModelPicker.IsDropDownOpen = true;
     }

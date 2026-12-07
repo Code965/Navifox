@@ -837,6 +837,7 @@ public sealed record RowPreviewMode(string Value, string Label)
 
 public partial class OptionsViewModel : ObservableObject
 {
+    public bool FocusAssistant { get; init; }
     public OptionsViewModel()
     {
         var settings = AppSettings.Current;
