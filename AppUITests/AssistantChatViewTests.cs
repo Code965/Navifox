@@ -53,7 +53,7 @@ public sealed class AssistantChatViewTests
         try
         {
             window.Show();
-            view.FindControl<ComboBox>("ProviderPicker")!.SelectedItem = SqlAssistant.Providers.Single(p => p.Cli == kind);
+            OpenModelMenu(view).SelectedItem = SqlAssistant.Providers.Single(p => p.Cli == kind);
             if (model.LoadModelsCommand.ExecutionTask is { } loading) await loading;
             model.Draft = "Ciao";
             window.UpdateLayout();
@@ -76,7 +76,7 @@ public sealed class AssistantChatViewTests
         try
         {
             window.Show();
-            var picker = view.FindControl<ComboBox>("ProviderPicker")!;
+            var picker = OpenModelMenu(view);
             picker.SelectedItem = SqlAssistant.Provider("Ollama (locale)");
             await client.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var loading = model.LoadModelsCommand.ExecutionTask!;
@@ -107,7 +107,7 @@ public sealed class AssistantChatViewTests
         try
         {
             window.Show();
-            var picker = view.FindControl<ComboBox>("ProviderPicker")!;
+            var picker = OpenModelMenu(view);
             var input = view.FindControl<TextBox>("Composer")!;
             input.Text = "Ciao";
             picker.SelectedItem = SqlAssistant.Provider("Groq");
@@ -150,8 +150,14 @@ public sealed class AssistantChatViewTests
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             var input = view.FindControl<TextBox>("Composer")!;
-            Assert.True(view.FindControl<ComboBox>("ProviderPicker")!.IsEffectivelyVisible);
+            var chip = view.FindControl<Button>("ModelChip")!;
+            Assert.True(chip.IsEffectivelyVisible);
+            Assert.True(chip.Bounds.Width > 0 && chip.Bounds.Right <= view.Bounds.Width);
+            Assert.Contains("locale-test", model.ModelSummary);
+            Assert.True(OpenModelMenu(view).IsEffectivelyVisible);
             Assert.True(view.FindControl<TextBox>("ModelPicker")!.IsEffectivelyVisible);
+            ((Flyout)view.FindControl<Button>("ModelChip")!.Flyout!).Hide();
+            Dispatcher.UIThread.RunJobs();
             input.Focus();
             model.Draft = "Prima riga";
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Shift);
@@ -171,9 +177,15 @@ public sealed class AssistantChatViewTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(3, client.LastHistoryCount);
             await model.LoadModelsCommand.ExecuteAsync(null);
-            var picker = view.FindControl<TextBox>("ModelPicker")!;
-            picker.Text = "altro-modello";
+            OpenModelMenu(view);
+            model.SelectModelCommand.Execute("altro-modello");
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal("altro-modello", model.Model);
+            Assert.False(((Flyout)view.FindControl<Button>("ModelChip")!.Flyout!).IsOpen);
+            Assert.Contains("altro-modello", model.ModelSummary);
+            OpenModelMenu(view);
+            view.FindControl<TextBox>("ModelPicker")!.Text = "scritto-a-mano";
+            Assert.Equal("scritto-a-mano", model.Model);
             model.NewChatCommand.Execute(null);
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
@@ -182,6 +194,16 @@ public sealed class AssistantChatViewTests
             Assert.True(input.Bounds.Height > 0);
         }
         finally { window.Close(); }
+    }
+
+    /// <summary>Apre il menu fornitore/modello della barra del messaggio e restituisce il selettore del fornitore.</summary>
+    private static ComboBox OpenModelMenu(AssistantChatView view)
+    {
+        var chip = view.FindControl<Button>("ModelChip")!;
+        var flyout = ((Flyout)view.FindControl<Button>("ModelChip")!.Flyout!);
+        if (!flyout.IsOpen) flyout.ShowAt(chip);
+        Dispatcher.UIThread.RunJobs();
+        return view.FindControl<ComboBox>("ProviderPicker")!;
     }
 
     private sealed class LocalFakeClient : IAssistantChatClient

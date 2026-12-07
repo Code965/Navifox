@@ -12,6 +12,19 @@
       <Setter Property="LineHeight" Value="21" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="Button.model-chip">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.model-choice">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,5" />
+    </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12" RowSpacing="10">
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
@@ -24,34 +37,11 @@
         <c:NfIcon Kind="x" Width="16" Height="16" />
       </Button>
     </Grid>
+    <!-- Fornitore e modello stanno nella barra del messaggio (pulsante in basso a sinistra); qui solo avvisi. -->
     <StackPanel Grid.Row="1" Spacing="6">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-        <ComboBox x:Name="ProviderPicker" ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider, Mode=TwoWay}"
-                  IsEnabled="{Binding CanChooseModel}" HorizontalAlignment="Stretch" AutomationProperties.Name="Fornitore AI" />
-        <Button Grid.Column="1" Command="{Binding ConfigureCommand}" Classes="icon-button" ToolTip.Tip="Configura chiavi API e indirizzi" AutomationProperties.Name="Configura assistente">
-          <c:NfIcon Kind="settings" Width="16" Height="16" />
-        </Button>
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" IsEnabled="{Binding CanChooseModel}">
-        <TextBox x:Name="ModelPicker" Text="{Binding Model, Mode=TwoWay}"
-                         Watermark="Scegli o scrivi il modello"
-                         AutomationProperties.Name="Modello AI" />
-        <Button Grid.Column="1" Classes="icon-button" Click="OnShowModels" ToolTip.Tip="Scegli modello" AutomationProperties.Name="Scegli modello">
-          <c:NfIcon Kind="chevron-down" Width="14" Height="14" />
-        </Button>
-        <Button Grid.Column="2" Command="{Binding LoadModelsCommand}" Classes="icon-button" ToolTip.Tip="Carica i modelli dal fornitore" AutomationProperties.Name="Carica modelli">
-          <c:NfIcon Kind="refresh" Width="16" Height="16" />
-        </Button>
-        <Button Grid.Column="3" Command="{Binding CancelModelsCommand}" IsVisible="{Binding IsLoadingModels}" Classes="icon-button"
-                ToolTip.Tip="Annulla caricamento modelli" AutomationProperties.Name="Annulla caricamento modelli">
-          <c:NfIcon Kind="stop" Width="14" Height="14" />
-        </Button>
-      </Grid>
-      <TextBlock Text="{Binding ConfigurationHint}" IsVisible="{Binding HasConfigurationHint}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-      <Button Content="Configura chiave API…" Command="{Binding ConfigureCommand}" IsVisible="{Binding NeedsKey}" HorizontalAlignment="Left" />
-      <Button Content="Configura CLI…" Command="{Binding ConfigureCommand}" IsVisible="{Binding Provider.IsCli}" HorizontalAlignment="Left" />
       <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}"
                  FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+      <Button Content="Configura chiave API…" Command="{Binding ConfigureCommand}" IsVisible="{Binding NeedsKey}" HorizontalAlignment="Left" />
     </StackPanel>
     <Grid Grid.Row="2" MinHeight="80">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" IsVisible="{Binding IsEmpty}" Margin="14">
@@ -86,10 +76,54 @@
       <Border CornerRadius="16" Padding="12" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
           <TextBox x:Name="Composer" Grid.ColumnSpan="2" Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
-                   MinHeight="68" MaxHeight="170" Watermark="Chiedi qualcosa…" Background="Transparent" BorderThickness="0"
+                   MinHeight="68" MaxHeight="170" Watermark="Chiedi qualcosa… (Invio per inviare)" Background="Transparent" BorderThickness="0"
                    Padding="0" AutomationProperties.Name="Messaggio all'assistente" />
-          <TextBlock Grid.Row="1" Text="Invio per inviare · Maiusc+Invio a capo" FontSize="10" VerticalAlignment="Center"
-                     Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+          <Button x:Name="ModelChip" Grid.Row="1" Classes="model-chip" IsEnabled="{Binding CanChooseModel}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                  ToolTip.Tip="Scegli fornitore e modello" AutomationProperties.Name="Scegli fornitore e modello">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <TextBlock Text="{Binding ModelSummary}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+              <c:NfIcon Kind="chevron-down" Width="11" Height="11" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedLeft">
+                <StackPanel Width="290" Spacing="8">
+                  <TextBlock Text="Fornitore" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <ComboBox x:Name="ProviderPicker" ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch" AutomationProperties.Name="Fornitore AI" />
+                    <Button Grid.Column="1" Command="{Binding ConfigureCommand}" Classes="icon-button"
+                            ToolTip.Tip="{Binding ConfigureLabel}" AutomationProperties.Name="Configura assistente">
+                      <c:NfIcon Kind="settings" Width="16" Height="16" />
+                    </Button>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                    <TextBlock Text="Modello" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <Button Grid.Column="1" Command="{Binding LoadModelsCommand}" Classes="icon-button" ToolTip.Tip="Carica i modelli dal fornitore" AutomationProperties.Name="Carica modelli">
+                      <c:NfIcon Kind="refresh" Width="14" Height="14" />
+                    </Button>
+                    <Button Grid.Column="2" Command="{Binding CancelModelsCommand}" IsVisible="{Binding IsLoadingModels}" Classes="icon-button"
+                            ToolTip.Tip="Annulla caricamento modelli" AutomationProperties.Name="Annulla caricamento modelli">
+                      <c:NfIcon Kind="stop" Width="12" Height="12" />
+                    </Button>
+                  </Grid>
+                  <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Models}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <Button Classes="model-choice" Content="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                  Command="{Binding $parent[UserControl].((vm:AssistantChatViewModel)DataContext).SelectModelCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <TextBox x:Name="ModelPicker" Text="{Binding Model, Mode=TwoWay}" Watermark="Oppure scrivi il nome del modello"
+                           AutomationProperties.Name="Modello AI" />
+                  <TextBlock Text="{Binding ConfigurationHint}" IsVisible="{Binding HasConfigurationHint}" FontSize="11" TextWrapping="Wrap"
+                             Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
           <Button Grid.Row="1" Grid.Column="1" Command="{Binding SendCommand}" IsVisible="{Binding !IsBusy}" CornerRadius="18"
                   Width="34" Height="34" Padding="8" Background="{DynamicResource AccentBrush}" Foreground="White"
                   ToolTip.Tip="Invia messaggio" AutomationProperties.Name="Invia messaggio">

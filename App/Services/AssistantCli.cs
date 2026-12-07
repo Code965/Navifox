@@ -38,10 +38,18 @@ public sealed class AssistantCli(IAssistantCliRunner? runner = null, string? exe
 
     public static string? Find(AssistantProvider provider, string? overridePath = null)
     {
-        var custom = overridePath ?? AppSettings.Current.AssistantCliPaths.GetValueOrDefault(provider.Name);
-        if (!string.IsNullOrWhiteSpace(custom))
-            return File.Exists(custom.Trim()) ? Path.GetFullPath(custom.Trim()) : null;
         var command = Command(provider);
+        var custom = (overridePath ?? AppSettings.Current.AssistantCliPaths.GetValueOrDefault(provider.Name))?.Trim().Trim('"', '\'').Trim();
+        if (!string.IsNullOrWhiteSpace(custom))
+        {
+            custom = Environment.ExpandEnvironmentVariables(custom);
+            if (File.Exists(custom)) return Path.GetFullPath(custom);
+            // Percorso della cartella invece del file (es. C:\Users\nome\.local\bin): si cerca il comando lì dentro.
+            if (System.IO.Directory.Exists(custom))
+                foreach (var suffix in OperatingSystem.IsWindows() ? new[] { ".exe", ".cmd" } : new[] { "" })
+                    if (File.Exists(Path.Combine(custom, command + suffix))) return Path.GetFullPath(Path.Combine(custom, command + suffix));
+            // Percorso indicato non valido: si prova comunque la ricerca automatica invece di fermarsi.
+        }
         var directories = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Concat([
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"),

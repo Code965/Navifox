@@ -58,17 +58,45 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
     public bool IsEmpty => Messages.Count == 0;
     public bool CanChooseModel => !IsBusy;
     public bool NeedsKey => Provider.NeedsKey && !HasSavedKey();
-    public string ConfigurationHint => Provider.IsCli ? "Accesso gestito dal CLI ufficiale. «default» usa il modello del CLI; puoi anche scriverne il nome. Configura CLI… per percorso e accesso."
+    public string ConfigurationHint => Provider.IsCli ? "Accesso gestito dal CLI ufficiale. «default» usa il modello del CLI; puoi anche scriverne il nome. L'ingranaggio accanto al fornitore imposta percorso e accesso."
         : NeedsKey ? $"Configura la chiave API di {Provider.Name} per caricare i modelli e inviare messaggi."
         : string.IsNullOrWhiteSpace(Model) ? "Carica i modelli con la freccia circolare oppure scrivi il nome del modello."
         : string.Empty;
     public bool HasConfigurationHint => ConfigurationHint.Length > 0;
+
+    /// <summary>Testo del pulsante nella barra del messaggio: «Claude Code · default».</summary>
+    public string ModelSummary
+    {
+        get
+        {
+            var name = Provider.Name;
+            var cut = name.IndexOf(" (", StringComparison.Ordinal);
+            if (cut > 0) name = name[..cut];
+            return $"{name} · {(string.IsNullOrWhiteSpace(Model) ? "scegli modello" : Model.Trim())}";
+        }
+    }
+
+    public string ConfigureLabel => Provider.IsCli ? "Configura CLI (percorso e accesso)" : "Configura chiavi API e indirizzi";
+
+    /// <summary>Un modello scelto dall'elenco del menu nella barra del messaggio.</summary>
+    public event Action? ModelChosen;
+
+    [RelayCommand]
+    private void SelectModel(string? model)
+    {
+        if (string.IsNullOrWhiteSpace(model) || !CanChooseModel) return;
+        Model = model;
+        ModelChosen?.Invoke();
+    }
     public string DestinationHint => Provider.IsCli ? "Richieste tramite il CLI ufficiale e il suo accesso. Si applicano limiti, condizioni e modalità di fatturazione del relativo account."
         : Provider.IsLocal ? "Messaggi inviati al modello locale configurato."
         : $"Messaggi inviati a {Provider.Name}.";
 
-    [ObservableProperty] private AssistantProvider _provider;
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModelSummary), nameof(ConfigureLabel))]
+    private AssistantProvider _provider;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModelSummary))]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     private string _model;
     [ObservableProperty]
@@ -257,7 +285,7 @@ public partial class AssistantChatViewModel : ObservableObject, IDisposable
             Models.Clear();
             foreach (var model in models.Distinct(StringComparer.OrdinalIgnoreCase)) Models.Add(model);
             AddCurrentModel();
-            Status = models.Count == 0 ? "Nessun modello disponibile. Puoi scriverne il nome." : $"{models.Count} modelli disponibili. Scegline uno dalla freccia accanto al modello.";
+            Status = models.Count == 0 ? "Nessun modello disponibile. Puoi scriverne il nome." : string.Empty; // i modelli sono nel menu del pulsante sotto il messaggio
         }
         catch (TimeoutException) { if (_modelRequest == request && !_disposed) Status = "Il fornitore non risponde entro 20 secondi. Riprova o scegli un altro fornitore."; }
         catch (OperationCanceledException) { }
