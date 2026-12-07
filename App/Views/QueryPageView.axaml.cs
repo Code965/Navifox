@@ -46,6 +46,10 @@ public partial class QueryPageView : UserControl
             _viewModel.AssistExplainCommand.Execute(null);
         };
         AssistInlineItem.Click += (_, _) => StartInline();
+        EditorCutItem.Click += (_, _) => SqlEditor.Cut();
+        EditorCopyItem.Click += (_, _) => SqlEditor.Copy();
+        EditorPasteItem.Click += (_, _) => SqlEditor.Paste();
+        EditorSelectAllItem.Click += (_, _) => SqlEditor.SelectAll();
         AssistOptimizeItem.Click += (_, _) =>
         {
             if (_viewModel is null) return;

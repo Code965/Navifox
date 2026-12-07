@@ -292,7 +292,7 @@
  "Ci sono modifiche non applicate in questa pagina. Scartarle e ricaricare?": "There are unapplied changes on this page. Discard them and reload?",
  "Ciclica (riparte dal minimo dopo il massimo)": "Cyclic (restarts from the minimum after the maximum)",
  "Città": "City",
- "Claude conosce la struttura del database collegato: chiedigli di spiegare una query, di scriverla partendo da una frase in italiano, di suggerire indici partendo dal piano di esecuzione o di correggere l'ultimo errore. Usa il pulsante «Assistente» nella barra in alto.": "Claude knows the structure of the connected database: ask it to explain a query, write one from a plain-language sentence, suggest indexes based on the execution plan, or fix the last error. Use the \"Assistant\" button in the top bar.",
+ "Claude conosce la struttura del database collegato: chiedigli di spiegare una query, di scriverla partendo da una frase in italiano, di suggerire indici partendo dal piano di esecuzione o di correggere l'ultimo errore. Usa il menu del tasto destro nell'editor (Intelligenza artificiale) o premi Ctrl+I su un commento.": "Claude knows the structure of the connected database: ask it to explain a query, write one from a plain-language sentence, suggest indexes based on the execution plan, or fix the last error. Use the editor's right-click menu (Artificial intelligence) or press Ctrl+I on a comment.",
  "Clicca la tabella (o la colonna) di destinazione · Esc per annullare": "Click the target table (or column) · Esc to cancel",
  "Clicca una cella della colonna da raggruppare.": "Click a cell in the column to group by.",
  "Clicca una cella della colonna fino a cui bloccare.": "Click a cell in the column to freeze up to.",
@@ -2067,5 +2067,8 @@
  "L'assistente non ha trovato abbinamenti: associa i campi a mano.": "The assistant found no matches: map the fields manually.",
  "L'assistente non ha proposto una condizione utilizzabile: riformula la richiesta.": "The assistant did not propose a usable condition: rephrase the request.",
  "L'assistente conferma le regole già scelte.": "The assistant confirms the rules already chosen.",
- "Nessuna colonna da compilare: sono tutte automatiche o calcolate.": "No columns to fill: they are all automatic or computed."
+ "Nessuna colonna da compilare: sono tutte automatiche o calcolate.": "No columns to fill: they are all automatic or computed.",
+ "Taglia": "Cut",
+ "Includi schema e query correnti": "Include current schema and query",
+ "Configura CLI (percorso e accesso)": "Configure CLI (path and sign-in)"
 }

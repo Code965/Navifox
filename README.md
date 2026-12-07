@@ -7,6 +7,8 @@
   MySQL · MariaDB · PostgreSQL · SQL Server · SQLite — da un'unica finestra.
 </p>
 
+<p align="center"><b>Italiano</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <a href="https://code965.github.io/Navifox/"><b>Sito web</b></a> ·
   <a href="https://github.com/Code965/Navifox/releases/latest/download/Navifox-win-Setup.exe"><b>Scarica per Windows</b></a> ·
@@ -120,7 +122,7 @@ si rivedono prima di applicarle e niente viene eseguito senza conferma (mai sull
 
 - **Editor SQL**: scrivi la richiesta in un commento (`-- clienti di Milano con più di 3 ordini`) e premi **Ctrl+I**:
   la query proposta compare sopra l'editor, **Tab** la inserisce sotto il commento, **Esc** la scarta.
-  Dal menu Assistente: spiega la query, **correggi l'ultimo errore** (anche da «Proponi correzione» nei Messaggi),
+  Dal tasto destro nell'editor, *Intelligenza artificiale*: spiega la query, **correggi l'ultimo errore** (anche da «Proponi correzione» nei Messaggi),
   **converti in un altro dialetto** (MySQL, PostgreSQL, SQL Server, SQLite), **spiega il piano di esecuzione**
   con gli indici consigliati.
 - **Monitor del server**: «Perché è lenta?» sul processo selezionato e sulle query lente, «Chi blocca chi?» sui blocchi

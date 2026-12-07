@@ -35,27 +35,6 @@
             <Button x:Name="SnippetButton" Classes="objbar" ToolTip.Tip="Inserisci un modello di codice">
               <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="code" Classes="objbar-icon" /><TextBlock Text="Snippet" /><c:NfIcon Kind="chevron-down" Width="11" Height="11" /></StackPanel>
             </Button>
-            <Border Classes="toolbar-sep" />
-            <Button x:Name="AssistantButton" Classes="objbar" ToolTip.Tip="Assistente SQL (Claude, OpenAI, Gemini, modelli locali…): spiega, genera, ottimizza e corregge le query">
-              <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="star" Classes="objbar-icon" Foreground="{DynamicResource AccentBrush}" /><TextBlock Text="Assistente" /><c:NfIcon Kind="chevron-down" Width="11" Height="11" /></StackPanel>
-              <Button.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                  <MenuItem x:Name="AssistExplainItem" Header="Spiega la query" />
-                  <MenuItem Header="Genera SQL da una descrizione…" Command="{Binding AssistGenerateCommand}" />
-                  <MenuItem x:Name="AssistOptimizeItem" Header="Ottimizza e suggerisci indici" />
-                  <MenuItem Header="Correggi l'ultimo errore" Command="{Binding AssistFixCommand}" />
-                  <Separator />
-                  <MenuItem x:Name="AssistInlineItem" Header="Scrivi la query dal commento" InputGesture="Ctrl+I" />
-                  <MenuItem Header="Converti in un altro dialetto">
-                    <MenuItem Header="MySQL / MariaDB" Command="{Binding AssistConvertCommand}" CommandParameter="MySql" />
-                    <MenuItem Header="PostgreSQL" Command="{Binding AssistConvertCommand}" CommandParameter="PostgreSql" />
-                    <MenuItem Header="SQL Server" Command="{Binding AssistConvertCommand}" CommandParameter="SqlServer" />
-                    <MenuItem Header="SQLite" Command="{Binding AssistConvertCommand}" CommandParameter="Sqlite" />
-                  </MenuItem>
-                  <MenuItem Header="Spiega il piano di esecuzione" Command="{Binding AssistPlanCommand}" />
-                </MenuFlyout>
-              </Button.Flyout>
-            </Button>
           </WrapPanel>
           <Grid ColumnDefinitions="300,200,Auto" ColumnSpacing="6" VerticalAlignment="Center">
             <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Stretch" Height="30" MinHeight="30" Padding="10,0" VerticalContentAlignment="Center" FontSize="12.5">
@@ -177,7 +156,32 @@
             </Border>
           </Grid>
         </Border>
-        <c:SqlEditor x:Name="SqlEditor" Padding="6,8" />
+        <c:SqlEditor x:Name="SqlEditor" Padding="6,8">
+          <c:SqlEditor.ContextMenu>
+            <ContextMenu>
+              <MenuItem x:Name="EditorCutItem" Header="Taglia" InputGesture="Ctrl+X" />
+              <MenuItem x:Name="EditorCopyItem" Header="Copia" InputGesture="Ctrl+C" />
+              <MenuItem x:Name="EditorPasteItem" Header="Incolla" InputGesture="Ctrl+V" />
+              <MenuItem x:Name="EditorSelectAllItem" Header="Seleziona tutto" InputGesture="Ctrl+A" />
+              <Separator />
+              <MenuItem Header="Intelligenza artificiale">
+                <MenuItem.Icon><c:NfIcon Kind="bot" Width="14" Height="14" /></MenuItem.Icon>
+                <MenuItem x:Name="AssistInlineItem" Header="Scrivi la query dal commento" InputGesture="Ctrl+I" />
+                <MenuItem x:Name="AssistExplainItem" Header="Spiega la query" />
+                <MenuItem Header="Genera SQL da una descrizione…" Command="{Binding AssistGenerateCommand}" />
+                <MenuItem x:Name="AssistOptimizeItem" Header="Ottimizza e suggerisci indici" />
+                <MenuItem Header="Correggi l'ultimo errore" Command="{Binding AssistFixCommand}" />
+                <MenuItem Header="Converti in un altro dialetto">
+                  <MenuItem Header="MySQL / MariaDB" Command="{Binding AssistConvertCommand}" CommandParameter="MySql" />
+                  <MenuItem Header="PostgreSQL" Command="{Binding AssistConvertCommand}" CommandParameter="PostgreSql" />
+                  <MenuItem Header="SQL Server" Command="{Binding AssistConvertCommand}" CommandParameter="SqlServer" />
+                  <MenuItem Header="SQLite" Command="{Binding AssistConvertCommand}" CommandParameter="Sqlite" />
+                </MenuItem>
+                <MenuItem Header="Spiega il piano di esecuzione" Command="{Binding AssistPlanCommand}" />
+              </MenuItem>
+            </ContextMenu>
+          </c:SqlEditor.ContextMenu>
+        </c:SqlEditor>
       </DockPanel>
       <GridSplitter Grid.Row="2" Background="{DynamicResource BorderBrush}" ResizeDirection="Rows" />
       <TabControl Grid.Row="3" SelectedIndex="{Binding ResultTabIndex, Mode=TwoWay}" Classes="workspace" Padding="0">
@@ -282,7 +286,7 @@
                 <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left" IsVisible="{Binding !AssistantText.Length}">
                   <TextBlock Text="Assistente SQL" FontWeight="SemiBold" FontSize="14" />
                   <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12.5"
-                             Text="Claude conosce la struttura del database collegato: chiedigli di spiegare una query, di scriverla partendo da una frase in italiano, di suggerire indici partendo dal piano di esecuzione o di correggere l'ultimo errore. Usa il pulsante «Assistente» nella barra in alto." />
+                             Text="Claude conosce la struttura del database collegato: chiedigli di spiegare una query, di scriverla partendo da una frase in italiano, di suggerire indici partendo dal piano di esecuzione o di correggere l'ultimo errore. Usa il menu del tasto destro nell'editor (Intelligenza artificiale) o premi Ctrl+I su un commento." />
                 </StackPanel>
               </Grid>
             </ScrollViewer>
