@@ -25,7 +25,7 @@
 Navifox è un'applicazione desktop per **esplorare, progettare, interrogare e amministrare** database relazionali.
 Unisce in un'interfaccia moderna (tema chiaro e scuro, palette arancione) gli strumenti di tutti i giorni:
 albero delle connessioni, griglia dati modificabile, editor SQL con autocompletamento, progettazione delle tabelle,
-modello ER, trasferimento e sincronizzazione dei dati, backup, monitor del server e un assistente SQL basato sull'intelligenza artificiale (Claude, OpenAI, Gemini o modelli locali).
+modello ER, trasferimento e sincronizzazione dei dati, backup, monitor del server e un assistente basato sull'intelligenza artificiale (Claude, OpenAI, Gemini, i CLI ufficiali con il tuo abbonamento o modelli locali).
 
 È scritto in C# con [.NET 10](https://dotnet.microsoft.com/) e [Avalonia](https://avaloniaui.net/), interamente in italiano.
 
@@ -112,20 +112,36 @@ e vanno rispettate le transazioni. Il registro copre le operazioni fatte tramite
 Il comando viene registrato prima dell'esecuzione: se il registro non è scrivibile, l'operazione viene fermata e segnalata.
 Le istruzioni senza esito dopo una chiusura anomala vengono indicate come **Da verificare**, senza presumere che non abbiano modificato dati.
 
-### Assistente SQL con l'intelligenza artificiale
-L'assistente conosce la struttura del database collegato e:
-- **spiega** una query;
-- **scrive l'SQL** a partire da una richiesta in italiano;
-- **suggerisce indici** e riscritture partendo dal piano di esecuzione;
-- **corregge** l'ultimo errore.
+### Assistente con l'intelligenza artificiale
+L'assistente conosce la struttura del database collegato e lavora dove serve, sempre proponendo: le modifiche
+si rivedono prima di applicarle e niente viene eseguito senza conferma (mai sulle connessioni in sola lettura).
+
+![Query dal commento e chat dell'assistente](docs/screenshots/assistente-ia.png)
+
+- **Editor SQL**: scrivi la richiesta in un commento (`-- clienti di Milano con più di 3 ordini`) e premi **Ctrl+I**:
+  la query proposta compare sopra l'editor, **Tab** la inserisce sotto il commento, **Esc** la scarta.
+  Dal menu Assistente: spiega la query, **correggi l'ultimo errore** (anche da «Proponi correzione» nei Messaggi),
+  **converti in un altro dialetto** (MySQL, PostgreSQL, SQL Server, SQLite), **spiega il piano di esecuzione**
+  con gli indici consigliati.
+- **Monitor del server**: «Perché è lenta?» sul processo selezionato e sulle query lente, «Chi blocca chi?» sui blocchi
+  (spiega soltanto, non termina sessioni).
+- **Struttura**: dal menu della tabella, *Intelligenza artificiale › Revisione della tabella* e *Proponi i commenti*;
+  dal menu del database o dello schema, *Spiega questo database*. Nel designer di una nuova tabella,
+  **«Proponi con l'IA»** compila campi, chiave primaria e chiavi esterne a partire da una descrizione.
+- **Dati**: **«Filtra con l'IA»** nel pannello filtro della griglia (la condizione diventa un criterio modificabile),
+  **«Suggerisci con l'IA»** nel generatore di dati di prova, **«Rileva con l'IA»** per i campi personali da mascherare
+  nei trasferimenti, **«Associa con l'IA»** per abbinare le colonne nell'importazione.
+
+Al modello vanno solo schema, SQL e intestazioni dei file: **mai i dati delle righe**.
 
 Funziona con il fornitore che preferisci (Strumenti › Opzioni › Assistente SQL): **Claude** (Anthropic), **OpenAI**,
 **Google Gemini**, **Mistral**, **Groq**, **OpenRouter**, **DeepSeek**, **xAI**, qualsiasi servizio compatibile con l'API OpenAI
 e i **modelli in locale** con [Ollama](https://ollama.com/) o [LM Studio](https://lmstudio.ai/), senza chiave e senza inviare nulla fuori dal computer.
+Con i CLI ufficiali **Claude Code**, **Codex CLI** o **Gemini CLI** installati usi il tuo abbonamento, senza chiave API.
 Il pulsante «Carica modelli» legge l'elenco dei modelli direttamente dal fornitore.
 
-La **terza icona in basso a destra**, con il chatbot, apre una chat in cui scegliere fornitore e modello,
-scrivere domande e continuare la conversazione. **Invio** invia il messaggio, **Maiusc+Invio** va a capo.
+La **terza icona in basso a destra**, con il chatbot, apre una chat laterale: fornitore e modello si scelgono dal pulsante
+sotto il messaggio (es. «Claude Code · default»), poi scrivi le domande e continui la conversazione. **Invio** invia il messaggio, **Maiusc+Invio** va a capo.
 Puoi interrompere la risposta, copiarla o iniziare una nuova chat. La conversazione resta in memoria durante
 la sessione; apertura e larghezza del pannello vengono ricordate anche al riavvio.
 
