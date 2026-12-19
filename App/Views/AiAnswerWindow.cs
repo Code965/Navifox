@@ -15,7 +15,8 @@ namespace Navifox.App.Views;
 /// </summary>
 public sealed class AiAnswerWindow : Window
 {
-    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 20 };
+    // Le risposte arrivano in Markdown: titoli, grassetti, elenchi e blocchi di codice vengono mostrati formattati.
+    private readonly Navifox.App.Controls.MarkdownView _text = new();
     private readonly TextBlock _status = new() { FontSize = 11.5, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly Button _openSql = new() { Content = "Apri l'SQL in una nuova query", IsVisible = false };
     private readonly Button _copy = new() { Content = "Copia" };
@@ -90,15 +91,15 @@ public sealed class AiAnswerWindow : Window
             _answer = await run(partial => Dispatcher.UIThread.Post(() =>
             {
                 _answer = partial;
-                _text.Text = partial;
+                _text.Markdown = partial;
                 _status.Text = "Sto scrivendo…";
             }), _cancel.Token);
-            _text.Text = _answer;
+            _text.Markdown = _answer;
             _status.Text = "Risposta completa.";
         }
         catch (OperationCanceledException) { _status.Text = "Richiesta interrotta."; }
-        catch (SqlAssistantException exception) { _text.Text = exception.Message; _status.Text = "L'assistente non ha risposto."; }
-        catch (Exception exception) { _text.Text = $"Errore: {exception.Message}"; _status.Text = "L'assistente non ha risposto."; }
+        catch (SqlAssistantException exception) { _text.Markdown = exception.Message; _status.Text = "L'assistente non ha risposto."; }
+        catch (Exception exception) { _text.Markdown = $"Errore: {exception.Message}"; _status.Text = "L'assistente non ha risposto."; }
         finally
         {
             _stop.IsVisible = false;

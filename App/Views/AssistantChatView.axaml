@@ -57,7 +57,8 @@
               <Border Classes="chat-message" Classes.user="{Binding IsUser}" CornerRadius="12" Padding="12" Margin="0,0,0,12">
                 <StackPanel Spacing="8">
                   <TextBlock Text="{Binding Speaker}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-                  <SelectableTextBlock Classes="chat-text" Text="{Binding Text}" />
+                  <SelectableTextBlock Classes="chat-text" Text="{Binding Text}" IsVisible="{Binding IsUser}" />
+                  <c:MarkdownView Markdown="{Binding Text}" IsVisible="{Binding !IsUser}" />
                   <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
                   <Button HorizontalAlignment="Left" Classes="icon-button" Click="OnCopyMessage" IsVisible="{Binding !IsUser}"
                           ToolTip.Tip="Copia risposta" AutomationProperties.Name="Copia risposta">
