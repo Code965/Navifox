@@ -197,6 +197,28 @@
               <ComboBox ItemsSource="{Binding SslModes}" SelectedItem="{Binding SelectedSslMode, Mode=TwoWay}" HorizontalAlignment="Stretch" />
             </StackPanel>
           </Grid>
+          <StackPanel Spacing="9" IsVisible="{Binding IsFirestore}">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Chiave del service account (JSON)" Classes="field-label" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBlock Text="{Binding FirestoreKeySummary}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                <Button Grid.Column="1" Classes="small-muted" Content="Carica file JSON…" Command="{Binding LoadFirestoreKeyCommand}" />
+                <Button Grid.Column="2" Classes="small-muted" Content="Rimuovi" Command="{Binding ClearFirestoreKeyCommand}" IsVisible="{Binding HasFirestoreKey}" />
+              </Grid>
+              <TextBlock Text="Firebase › Impostazioni progetto › Account di servizio › Genera nuova chiave privata. La chiave viene salvata cifrata come una password."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Database" Classes="field-label" />
+                <TextBox Text="{Binding Database}" Watermark="(default)" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="Emulatore (facoltativo)" Classes="field-label" />
+                <TextBox Text="{Binding FirestoreEmulator}" Watermark="localhost:8080" ToolTip.Tip="Indirizzo dell'emulatore Firestore della Firebase Local Emulator Suite: con l'emulatore la chiave non serve." />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
             <StackPanel Spacing="5">
               <TextBlock Text="Ambiente" Classes="field-label" />
@@ -224,7 +246,7 @@
           <CheckBox Content="Aggiungi ai preferiti" IsChecked="{Binding IsFavorite}" />
           <CheckBox Content="Sola lettura: blocca qualsiasi modifica a dati e struttura" IsChecked="{Binding ReadOnly}"
                     ToolTip.Tip="Utile per i database di produzione da consultare: Navifox impedisce UPDATE, DELETE, DROP, modifiche dalla griglia, importazioni e trasferimenti verso questa connessione. Su MySQL, PostgreSQL e SQLite anche la sessione è aperta in sola lettura." />
-          <CheckBox Content="Usa un tunnel SSH" IsChecked="{Binding UseSshTunnel}" />
+          <CheckBox Content="Usa un tunnel SSH" IsChecked="{Binding UseSshTunnel}" IsVisible="{Binding ShowsSsh}" />
           <StackPanel IsVisible="{Binding UseSshTunnel}" Spacing="9" Margin="12,0,0,0">
             <Grid ColumnDefinitions="*,110" ColumnSpacing="12">
               <StackPanel Spacing="5"><TextBlock Text="Host SSH" Classes="field-label" /><TextBox Text="{Binding SshHost}" Watermark="bastion.example.net" /></StackPanel>
@@ -238,7 +260,7 @@
             <StackPanel Spacing="5"><TextBlock Text="Impronta host SHA-256" Classes="field-label" /><TextBox Text="{Binding SshHostKeyFingerprint}" Watermark="SHA256:…" /></StackPanel>
             <TextBlock Text="L’impronta è obbligatoria: il tunnel rifiuta chiavi host non verificate." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
           </StackPanel>
-          <Expander Header="Parametri avanzati" HorizontalAlignment="Stretch">
+          <Expander Header="Parametri avanzati" HorizontalAlignment="Stretch" IsVisible="{Binding ShowsSsh}">
             <StackPanel Spacing="8" Margin="8">
               <TextBlock Text="Stringa di connessione completa (facoltativa)" Classes="field-label" />
               <TextBox Text="{Binding ConnectionStringOverride}" AcceptsReturn="True" TextWrapping="Wrap" Height="60" Watermark="Server=…;User ID=…;Password=…" />

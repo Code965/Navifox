@@ -316,7 +316,9 @@ public sealed class DatabaseAccessService(IEnumerable<IDialectProvider> provider
                 progress?.Report($"Struttura {table.Name}…");
                 var name = DumpName(provider, schema, table.Name);
                 var ddl = await provider.GetDdlAsync(connection, database, schema, table.Name, false, cancellationToken);
-                await writer.WriteAsync($"\n-- ----------------------------\n-- Tabella {name}\n-- ----------------------------\nDROP TABLE IF EXISTS {name}{cascade};\n{ddl.Create}\n");
+                // Firestore: niente DROP, le collezioni non si eliminano in blocco; il ripristino sostituisce i documenti per id (REPLACE INTO).
+                var drop = profile.Kind.IsDocumentStore() ? string.Empty : $"DROP TABLE IF EXISTS {name}{cascade};\n";
+                await writer.WriteAsync($"\n-- ----------------------------\n-- Tabella {name}\n-- ----------------------------\n{drop}{ddl.Create}\n");
                 postData.AddRange(ddl.PostData);
                 if (!includeData) continue;
 

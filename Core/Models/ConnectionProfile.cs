@@ -34,10 +34,18 @@ public sealed record ConnectionProfile
     public string SshPrivateKeyPassphrase { get; init; } = string.Empty;
     public string SshHostKeyFingerprint { get; init; } = string.Empty;
 
+    /// <summary>Firestore: indirizzo dell'emulatore («host:porta») da «emulatorHost=…» nei parametri avanzati; null = Google Cloud.</summary>
+    public string? FirestoreEmulatorHost => AdvancedParameters.Split([';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(part => part.Split('=', 2, StringSplitOptions.TrimEntries))
+        .Where(pair => pair.Length == 2 && pair[0].Equals("emulatorHost", StringComparison.OrdinalIgnoreCase) && pair[1].Length > 0)
+        .Select(pair => pair[1]).FirstOrDefault();
+
     /// <summary>«host:porta», oppure il nome del file per SQLite.</summary>
     public string Endpoint => Kind switch
     {
         DatabaseKind.Sqlite => System.IO.Path.GetFileName(Host),
+        // Firestore: l'ID del progetto (con l'emulatore anche il suo indirizzo).
+        DatabaseKind.Firestore => FirestoreEmulatorHost is { } emulator ? $"{Host} @ {emulator}" : Host,
         // Istanza con nome (server\ISTANZA): la porta non si usa.
         DatabaseKind.SqlServer when Host.Contains('\\') && Port is 0 or 1433 => Host,
         _ => $"{Host}:{EffectivePort}",
@@ -78,6 +86,7 @@ public sealed record ConnectionProfile
         DatabaseKind.PostgreSql => 5432,
         DatabaseKind.SqlServer => 1433,
         DatabaseKind.Sqlite => 0,
+        DatabaseKind.Firestore => 443,
         _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null)
     };
 }

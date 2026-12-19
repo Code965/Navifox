@@ -20,8 +20,27 @@ public partial class ConnectionDialog : Window
         Opened += (_, _) => Dispatcher.UIThread.Post(() => this.FindControl<TextBox>("DriverSearchBox")?.Focus(), DispatcherPriority.Input);
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is ConnectionDialogViewModel viewModel) viewModel.BrowseFile = PickDatabaseFileAsync;
+            if (DataContext is ConnectionDialogViewModel viewModel)
+            {
+                viewModel.BrowseFile = PickDatabaseFileAsync;
+                viewModel.BrowseJsonFile = PickJsonKeyAsync;
+            }
         };
+    }
+
+    private async System.Threading.Tasks.Task<string?> PickJsonKeyAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Scegli la chiave JSON del service account Firebase",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType("Chiave JSON") { Patterns = ["*.json"] },
+                new Avalonia.Platform.Storage.FilePickerFileType("Tutti i file") { Patterns = ["*"] },
+            ],
+        });
+        return files.Count == 0 ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]);
     }
 
     private async System.Threading.Tasks.Task<string?> PickDatabaseFileAsync()

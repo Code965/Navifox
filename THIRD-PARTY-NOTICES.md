@@ -14,6 +14,7 @@ Tutte sono compatibili con la GPL-3.0. I testi completi delle licenze si trovano
 | Microsoft.Data.SqlClient | 7.1.1 | MIT | https://github.com/dotnet/SqlClient |
 | Microsoft.Data.Sqlite (con SQLitePCLRaw e SQLite) | 10.0.14 | MIT (SQLitePCLRaw: Apache-2.0, SQLite: pubblico dominio) | https://github.com/dotnet/efcore |
 | SSH.NET | 2026.0.0 | MIT | https://github.com/sshnet/SSH.NET |
+| Google.Cloud.Firestore (con Google.Api.Gax, Grpc.Net.Client, Google.Protobuf) | 4.7.0 | Apache-2.0 (Google.Protobuf: BSD-3-Clause) | https://github.com/googleapis/google-cloud-dotnet |
 | ClosedXML | 0.105.0 | MIT | https://github.com/ClosedXML/ClosedXML |
 | Velopack | 1.2.161 | MIT | https://github.com/velopack/velopack |
 | Anthropic (SDK C#) | 13.6.0 | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-csharp |

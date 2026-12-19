@@ -113,6 +113,7 @@ public static partial class SqlAssistant
         DatabaseKind.MySql => "MySQL/MariaDB",
         DatabaseKind.SqlServer => "Microsoft SQL Server (T-SQL)",
         DatabaseKind.Sqlite => "SQLite",
+        DatabaseKind.Firestore => "Firestore tramite il SQL ridotto di Navifox (SELECT/INSERT/UPDATE/DELETE su collezioni, nomi tra `backtick`, colonna __id = id del documento, WHERE con = != < <= > >= IN NOT IN IS NULL, LIKE solo per prefisso 'abc%', ARRAY_CONTAINS(campo, valore), ORDER BY, LIMIT/OFFSET; niente JOIN, GROUP BY, funzioni o sottoquery; UPDATE e DELETE richiedono WHERE)",
         _ => "PostgreSQL",
     };
 

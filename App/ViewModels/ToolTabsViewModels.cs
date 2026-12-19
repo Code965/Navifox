@@ -88,7 +88,7 @@ public partial class FindTabViewModel : WorkspaceTabViewModel
                 var parts = searchable.Select((c, i) =>
                 {
                     var column = provider.QuoteIdentifier(c.Name);
-                    var expression = provider.Kind switch { DatabaseKind.MySql or DatabaseKind.Sqlite => column, DatabaseKind.SqlServer => $"CAST({column} AS nvarchar(max))", _ => $"CAST({column} AS text)" };
+                    var expression = provider.Kind switch { DatabaseKind.MySql or DatabaseKind.Sqlite or DatabaseKind.Firestore => column, DatabaseKind.SqlServer => $"CAST({column} AS nvarchar(max))", _ => $"CAST({column} AS text)" };
                     var escape = provider.Kind is DatabaseKind.SqlServer or DatabaseKind.Sqlite ? " ESCAPE '\\'" : string.Empty;
                     var condition = ExactMatch ? $"{expression} = {literal}" : $"{expression} {(provider.Kind == DatabaseKind.PostgreSql ? "ILIKE" : "LIKE")} {literal}{escape}";
                     return $"SUM(CASE WHEN {condition} THEN 1 ELSE 0 END) AS c{i}";

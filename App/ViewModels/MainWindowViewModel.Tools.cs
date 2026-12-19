@@ -37,6 +37,7 @@ public partial class MainWindowViewModel
             StatusMessage = "Seleziona un database nell’albero per aprire il modello relazionale.";
             return;
         }
+        if (NotForDocumentStore(context.Profile, "Modello", "Firestore non ha tabelle collegate da relazioni: il modello relazionale non è disponibile. I campi di ogni collezione si vedono aprendola o con «Informazioni oggetto».")) return;
         var created = false;
         OpenOrSelect<ModelTabViewModel>(
             tab => tab.Database == context.Database && tab.Schema == context.Schema && tab.TabTitle.EndsWith($"({context.Profile.Name})", StringComparison.Ordinal),
@@ -58,7 +59,8 @@ public partial class MainWindowViewModel
     private void OpenServerMonitor(TreeNodeViewModel? node)
     {
         var focus = (node ?? SelectedNode) is { Profile: { } profile } ? profile.Id : (Guid?)null;
-        OpenOrSelect<ServerMonitorViewModel>(_ => true, () => new ServerMonitorViewModel(_databaseAccess, _dialogs, Profiles.ToArray(), focus)
+        // Firestore non ha sessioni, processi o variabili di server: nel monitor si vedono solo i database relazionali.
+        OpenOrSelect<ServerMonitorViewModel>(_ => true, () => new ServerMonitorViewModel(_databaseAccess, _dialogs, Profiles.Where(p => !p.Kind.IsDocumentStore()).ToArray(), focus)
         {
             SelectedInterval = AppSettings.Current.MonitorInterval,
             ShowAiAnswer = (title, subtitle, kind, prompt, profile, database) => ShowAiAnswer(title, subtitle, kind, prompt, profile, database)

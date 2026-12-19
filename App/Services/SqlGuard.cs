@@ -72,6 +72,12 @@ public static class SqlGuard
     public static RowCounter Counter(IDatabaseAccessService access, ConnectionProfile profile, string? database) => async (countSql, cancellationToken) =>
     {
         await using var connection = await access.OpenAsync(profile, database, cancellationToken);
+        if (profile.Kind.IsDocumentStore())
+        {
+            // Firestore non ha comandi ADO: il conteggio passa dal traduttore del provider.
+            var counted = await access.Provider(profile).ExecuteAsync(connection, countSql, 1, cancellationToken);
+            return counted.Rows.FirstOrDefault()?.FirstOrDefault() is { } total ? Convert.ToInt64(total, CultureInfo.InvariantCulture) : null;
+        }
         await using var command = connection.CreateCommand();
         command.CommandText = countSql;
         command.CommandTimeout = (int)Math.Ceiling(CountTimeout.TotalSeconds);

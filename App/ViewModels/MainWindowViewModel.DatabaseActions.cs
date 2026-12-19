@@ -10,7 +10,7 @@ public partial class MainWindowViewModel
 {
     private const string Soon = "Disponibile in una fase successiva";
 
-    public IReadOnlyList<ContextAction> GetContextActions(TreeNodeViewModel node) => node.Kind switch
+    public IReadOnlyList<ContextAction> GetContextActions(TreeNodeViewModel node) => ForDocumentStore(node, node.Kind switch
     {
         TreeNodeKind.Connection =>
         [
@@ -83,7 +83,7 @@ public partial class MainWindowViewModel
         TreeNodeKind.Table => TableContextActions(node),
         TreeNodeKind.Group => FolderActions(node),
         _ => []
-    };
+    });
 
     // ───────────── Database ─────────────
 

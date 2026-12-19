@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>The desktop client for relational databases, in Italian and English.</b><br>
-  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite — from a single window.
+  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore — from a single window.
 </p>
 
 <p align="center"><a href="README.md">Italiano</a> · <b>English</b></p>
@@ -41,8 +41,30 @@ It is written in C# with [.NET 10](https://dotnet.microsoft.com/) and [Avalonia]
 | **PostgreSQL** | Supabase, Neon, Amazon Aurora PostgreSQL, CockroachDB, TimescaleDB | schemas, sequences, functions and procedures, users and roles |
 | **SQL Server** | Azure SQL Database | SQL or Windows authentication, named instances (`server\INSTANCE`), scripts with `GO` |
 | **SQLite** | `.db`, `.sqlite`, `.sqlite3` files | structure changes with safe table rebuild |
+| **Firebase Firestore** | Google Cloud Firestore, Firebase Local Emulator Suite emulator | collections as tables, reduced SQL translated into Firestore queries, atomic batch saves |
 
 Connections can go through an **SSH tunnel** (password or private key, with server fingerprint verification) and use **SSL/TLS**.
+
+### Firebase Firestore
+
+Firestore is a document database: NaviFox shows it as a database with **collections in place of tables**.
+
+- **Connection**: project ID and service account JSON key (Firebase › Project settings › Service accounts › Generate new private key), stored encrypted like a password. Without a key, Google's default credentials are used (`gcloud auth application-default login`). Optional database (empty = `(default)`) and optional emulator (`localhost:8080`).
+- **Grid**: the `__id` column is the document id; top-level fields are detected from the first 200 documents. Maps and arrays are shown and edited as JSON, timestamps as dates, geopoints as `lat, lng`. Grid saves are applied in **a single atomic batch** (up to 500 changes).
+- **SQL editor** with a reduced SQL, translated into Firestore queries:
+  ```sql
+  SELECT * FROM `customers` WHERE `address.city` = 'Rome' AND age >= 18 ORDER BY age DESC LIMIT 50;
+  SELECT COUNT(*) FROM orders WHERE status IN ('open', 'shipped');
+  SELECT * FROM customers WHERE name LIKE 'Ros%';         -- LIKE only as a prefix
+  SELECT * FROM products WHERE ARRAY_CONTAINS(tags, 'vip');
+  INSERT INTO customers (__id, name, created, location) VALUES ('c1', 'Rossi', TIMESTAMP '2025-01-31T10:00:00Z', GEOPOINT(41.9, 12.5));
+  UPDATE customers SET address.city = 'Naples' WHERE __id = 'c1';
+  DELETE FROM customers WHERE active = FALSE;
+  SHOW COLLECTIONS IN `customers/c1`;                     -- subcollections
+  ```
+  `BEGIN` … `COMMIT` collects changes into an atomic batch. No JOIN, GROUP BY or functions: Firestore does not support them. Compound filters may need an index, which Firestore reports with a link to create it.
+- **Import/Export, dumps and backups** work as for the other databases; restoring replaces documents with the same id (`REPLACE INTO`).
+- Table designer, users, server monitor and ER model are not shown for Firestore, which has no fixed schema.
 
 ## Features
 
@@ -298,7 +320,7 @@ On Linux, with .NET 10, Velopack 1.2.161 and the packaging tools installed:
 | Folder | Contents |
 |---|---|
 | `Core` | models, SQL generation (Design table, schema objects), script splitting, query safety analysis |
-| `Dialects` | one provider per database (MySQL, PostgreSQL, SQL Server, SQLite), SSH tunnel, encrypted connection store |
+| `Dialects` | one provider per database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore), SSH tunnel, encrypted connection store |
 | `App` | Avalonia interface (MVVM), services, SQL assistant, updates |
 | `Tests` | xUnit tests |
 
@@ -314,5 +336,5 @@ modify and redistribute it, provided that distributed modified versions remain u
 Full text in [`LICENSE`](LICENSE); the libraries used and their licenses are listed in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
-MySQL, MariaDB, PostgreSQL, SQL Server, SQLite and the other names mentioned are trademarks of their respective owners;
+MySQL, MariaDB, PostgreSQL, SQL Server, SQLite, Firebase, Firestore and the other names mentioned are trademarks of their respective owners;
 Navifox is not affiliated with or endorsed by them.

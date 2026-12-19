@@ -99,9 +99,10 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
 
     partial void OnSelectedKindChanged(DatabaseKind value)
     {
-        PortText = value switch { DatabaseKind.MySql => "3306", DatabaseKind.SqlServer => "1433", DatabaseKind.Sqlite => "0", _ => "5432" };
-        if (value == DatabaseKind.Sqlite && Host == "localhost") Host = string.Empty;
-        if (value != DatabaseKind.Sqlite && string.IsNullOrWhiteSpace(Host)) Host = "localhost";
+        PortText = value switch { DatabaseKind.MySql => "3306", DatabaseKind.SqlServer => "1433", DatabaseKind.Sqlite or DatabaseKind.Firestore => "0", _ => "5432" };
+        if (value is DatabaseKind.Sqlite or DatabaseKind.Firestore && Host == "localhost") Host = string.Empty;
+        if (value is not (DatabaseKind.Sqlite or DatabaseKind.Firestore) && string.IsNullOrWhiteSpace(Host)) Host = "localhost";
+        NotifyFirestoreFields();
         OnPropertyChanged(nameof(IsFileBased));
         OnPropertyChanged(nameof(IsServerBased));
         OnPropertyChanged(nameof(HostLabel));
@@ -111,9 +112,9 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
 
     /// <summary>SQLite: al posto di host, porta e credenziali si sceglie il file.</summary>
     public bool IsFileBased => SelectedKind.IsFileBased();
-    public bool IsServerBased => !IsFileBased;
-    public string HostLabel => SelectedKind switch { DatabaseKind.Sqlite => "File del database", DatabaseKind.SqlServer => "Server (host oppure host\\ISTANZA)", _ => "Host" };
-    public string HostWatermark => SelectedKind switch { DatabaseKind.Sqlite => "C:\\dati\\archivio.db (se non esiste viene creato)", DatabaseKind.SqlServer => "localhost\\SQLEXPRESS", _ => "localhost" };
+    public bool IsServerBased => !IsFileBased && SelectedKind != DatabaseKind.Firestore;
+    public string HostLabel => SelectedKind switch { DatabaseKind.Sqlite => "File del database", DatabaseKind.Firestore => "ID del progetto", DatabaseKind.SqlServer => "Server (host oppure host\\ISTANZA)", _ => "Host" };
+    public string HostWatermark => SelectedKind switch { DatabaseKind.Sqlite => "C:\\dati\\archivio.db (se non esiste viene creato)", DatabaseKind.Firestore => "mio-progetto (si compila caricando la chiave JSON)", DatabaseKind.SqlServer => "localhost\\SQLEXPRESS", _ => "localhost" };
     public string UserWatermark => SelectedKind == DatabaseKind.SqlServer ? "Vuoto = autenticazione di Windows" : string.Empty;
 
     /// <summary>La vista apre il selettore di file e restituisce il percorso scelto.</summary>
@@ -292,7 +293,9 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
         profile = new ConnectionProfile();
         if (string.IsNullOrWhiteSpace(Name) || (string.IsNullOrWhiteSpace(Host) && string.IsNullOrWhiteSpace(ConnectionStringOverride)))
         {
-            StatusMessage = IsFileBased ? "Inserisci un nome e scegli il file del database." : "Inserisci un nome e un host o una stringa di connessione.";
+            StatusMessage = IsFileBased ? "Inserisci un nome e scegli il file del database."
+                : IsFirestore ? "Inserisci un nome e l'ID del progetto (oppure carica la chiave JSON del service account)."
+                : "Inserisci un nome e un host o una stringa di connessione.";
             return false;
         }
         if (!int.TryParse(PortText, out var port) || port is < 0 or > 65535)
@@ -305,7 +308,7 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
             StatusMessage = "Inserisci il nome utente del database.";
             return false;
         }
-        if (UseSshTunnel)
+        if (UseSshTunnel && !IsFirestore)
         {
             if (string.IsNullOrWhiteSpace(SshHost) || string.IsNullOrWhiteSpace(SshUserName) || string.IsNullOrWhiteSpace(SshHostKeyFingerprint))
             {
@@ -331,6 +334,7 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
             return true;
         }
         profile = BuildProfile(port, 22);
+        if (IsFirestore) profile = profile with { UseSshTunnel = false, Port = 0, UserName = string.Empty, ConnectionStringOverride = string.Empty };
         return true;
     }
 

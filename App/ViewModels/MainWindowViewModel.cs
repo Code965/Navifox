@@ -18,6 +18,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         DatabaseKind.MySql => MySqlCategories,
         DatabaseKind.PostgreSql => PostgresCategories,
+        DatabaseKind.Firestore => DocumentStoreCategories,
         _ => ["Tabelle", "Viste", .. _databaseAccess.Provider(profile).SchemaObjectKinds.Select(kind => kind switch
             {
                 SchemaObjectKind.Routine => "Funzioni",

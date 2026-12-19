@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Il client desktop per database relazionali, in italiano.</b><br>
-  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite — da un'unica finestra.
+  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore — da un'unica finestra.
 </p>
 
 <p align="center"><b>Italiano</b> · <a href="README.en.md">English</a></p>
@@ -41,8 +41,30 @@ modello ER, trasferimento e sincronizzazione dei dati, backup, monitor del serve
 | **PostgreSQL** | Supabase, Neon, Amazon Aurora PostgreSQL, CockroachDB, TimescaleDB | schemi, sequenze, funzioni e procedure, utenti e ruoli |
 | **SQL Server** | Azure SQL Database | autenticazione SQL o di Windows, istanze con nome (`server\ISTANZA`), script con `GO` |
 | **SQLite** | file `.db`, `.sqlite`, `.sqlite3` | modifica della struttura con ricostruzione sicura della tabella |
+| **Firebase Firestore** | Google Cloud Firestore, emulatore della Firebase Local Emulator Suite | collezioni come tabelle, SQL ridotto tradotto in query Firestore, salvataggi in batch atomici |
 
 Le connessioni possono passare da un **tunnel SSH** (password o chiave privata, con verifica dell'impronta del server) e usare **SSL/TLS**.
+
+### Firebase Firestore
+
+Firestore è un database documentale: NaviFox lo mostra come un database con le **collezioni al posto delle tabelle**.
+
+- **Connessione**: ID del progetto e chiave JSON del service account (Firebase › Impostazioni progetto › Account di servizio › Genera nuova chiave privata), salvata cifrata come una password. Senza chiave si usano le credenziali predefinite di Google (`gcloud auth application-default login`). Database facoltativo (vuoto = `(default)`) ed emulatore facoltativo (`localhost:8080`).
+- **Griglia**: la colonna `__id` è l'id del documento; i campi di primo livello sono rilevati dai primi 200 documenti. Mappe e array si vedono e si modificano come JSON, i timestamp come date, i geopoint come `lat, lng`. I salvataggi della griglia sono applicati in un **unico batch atomico** (fino a 500 modifiche).
+- **Editor SQL** con un SQL ridotto, tradotto in query Firestore:
+  ```sql
+  SELECT * FROM `clienti` WHERE `indirizzo.citta` = 'Roma' AND eta >= 18 ORDER BY eta DESC LIMIT 50;
+  SELECT COUNT(*) FROM ordini WHERE stato IN ('aperto', 'spedito');
+  SELECT * FROM clienti WHERE nome LIKE 'Ros%';          -- LIKE solo per prefisso
+  SELECT * FROM prodotti WHERE ARRAY_CONTAINS(tag, 'vip');
+  INSERT INTO clienti (__id, nome, creato, posizione) VALUES ('c1', 'Rossi', TIMESTAMP '2025-01-31T10:00:00Z', GEOPOINT(41.9, 12.5));
+  UPDATE clienti SET indirizzo.citta = 'Napoli' WHERE __id = 'c1';
+  DELETE FROM clienti WHERE attivo = FALSE;
+  SHOW COLLECTIONS IN `clienti/c1`;                       -- sottocollezioni
+  ```
+  `BEGIN` … `COMMIT` raccoglie le modifiche in un batch atomico. Niente JOIN, GROUP BY o funzioni: Firestore non li supporta. I filtri composti possono richiedere un indice, che Firestore segnala con il link per crearlo.
+- **Import/Export, dump e backup** funzionano come per gli altri database; il ripristino sostituisce i documenti con lo stesso id (`REPLACE INTO`).
+- Progettazione tabelle, utenti, monitor del server e modello ER non compaiono per Firestore, che non ha uno schema fisso.
 
 ## Funzionalità
 
@@ -298,7 +320,7 @@ Su Linux, con .NET 10, Velopack 1.2.161 e gli strumenti di packaging installati:
 | Cartella | Contenuto |
 |---|---|
 | `Core` | modelli, generazione SQL (Progetta tabella, oggetti di schema), divisione degli script, analisi di sicurezza delle query |
-| `Dialects` | un provider per ogni database (MySQL, PostgreSQL, SQL Server, SQLite), tunnel SSH, archivio cifrato delle connessioni |
+| `Dialects` | un provider per ogni database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore), tunnel SSH, archivio cifrato delle connessioni |
 | `App` | interfaccia Avalonia (MVVM), servizi, assistente SQL, aggiornamenti |
 | `Tests` | test xUnit |
 
@@ -314,5 +336,5 @@ modificarlo e ridistribuirlo, a condizione che le versioni modificate distribuit
 Testo completo in [`LICENSE`](LICENSE); le librerie usate e le loro licenze sono elencate in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
-MySQL, MariaDB, PostgreSQL, SQL Server, SQLite e gli altri nomi citati sono marchi dei rispettivi proprietari;
+MySQL, MariaDB, PostgreSQL, SQL Server, SQLite, Firebase, Firestore e gli altri nomi citati sono marchi dei rispettivi proprietari;
 Navifox non è affiliato né approvato da loro.

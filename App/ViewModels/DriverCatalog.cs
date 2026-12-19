@@ -148,7 +148,7 @@ public static class DriverCatalog
         new("Dgraph", "Dg", "#E50695", 22, 9080, null, "Database a grafo (GraphQL)", "Grafi", "NoSQL"),
         new("Amazon DynamoDB", "Dy", "#4053D6", 50, 443, null, "Chiave-valore gestito su AWS", "NoSQL", "Cloud"),
         new("Azure Cosmos DB", "Co", "#2F7FC1", 45, 443, null, "Database multi-modello su Azure", "NoSQL", "Cloud"),
-        new("Firebase Firestore", "Fs", "#DD2C00", 42, 443, null, "Database documentale di Firebase", "NoSQL", "Cloud"),
+        new("Firebase Firestore", "Fs", "#DD2C00", 42, 443, DatabaseKind.Firestore, "Database documentale di Firebase", "NoSQL", "Cloud"),
         new("OpenSearch", "Os", "#005EB8", 33, 9200, null, "Ricerca e analisi (fork di Elasticsearch)", "Ricerca full-text", "NoSQL"),
         new("Meilisearch", "Me", "#FF5CAA", 27, 7700, null, "Motore di ricerca istantanea", "Ricerca full-text"),
         new("Qdrant", "Qd", "#DC244C", 26, 6333, null, "Database vettoriale", "Vettoriali", "NoSQL"),

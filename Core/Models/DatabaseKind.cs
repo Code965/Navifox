@@ -5,7 +5,9 @@ public enum DatabaseKind
     MySql,
     PostgreSql,
     SqlServer,
-    Sqlite
+    Sqlite,
+    /// <summary>Google Cloud Firestore (database documentale): collezioni come tabelle, SQL ridotto tradotto da Navifox.</summary>
+    Firestore
 }
 
 public static class DatabaseKindExtensions
@@ -16,13 +18,14 @@ public static class DatabaseKindExtensions
         DatabaseKind.PostgreSql => "PostgreSQL",
         DatabaseKind.SqlServer => "SQL Server",
         DatabaseKind.Sqlite => "SQLite",
+        DatabaseKind.Firestore => "Firestore",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     /// <summary>Schema predefinito di un database: MySQL = il database stesso, PostgreSQL = public, SQL Server = dbo, SQLite = main.</summary>
     public static string DefaultSchema(this DatabaseKind kind, string database) => kind switch
     {
-        DatabaseKind.MySql => database,
+        DatabaseKind.MySql or DatabaseKind.Firestore => database,
         DatabaseKind.SqlServer => "dbo",
         DatabaseKind.Sqlite => "main",
         _ => "public"
@@ -33,6 +36,9 @@ public static class DatabaseKindExtensions
 
     /// <summary>Il database è un file locale (nessun host, porta o utente).</summary>
     public static bool IsFileBased(this DatabaseKind kind) => kind == DatabaseKind.Sqlite;
+
+    /// <summary>Database documentale senza schema fisso (Firestore): niente progettazione tabelle, viste, utenti o monitor.</summary>
+    public static bool IsDocumentStore(this DatabaseKind kind) => kind == DatabaseKind.Firestore;
 
     /// <summary>Istruzione che apre una transazione esplicita.</summary>
     public static string BeginTransactionSql(this DatabaseKind kind) => kind switch

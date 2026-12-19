@@ -39,6 +39,8 @@ public partial class MainWindowViewModel
         {
             Notify("Utenti e privilegi", profile.Kind == Navifox.Core.Models.DatabaseKind.Sqlite
                 ? "SQLite non ha utenti: l'accesso dipende dai permessi del file."
+                : profile.Kind == Navifox.Core.Models.DatabaseKind.Firestore
+                ? "Per Firestore l'accesso si gestisce con IAM e con le regole di sicurezza, dalla console Firebase o Google Cloud."
                 : "Per SQL Server la gestione di login e ruoli arriverà in una versione successiva: usa per ora CREATE LOGIN / CREATE USER nell'editor SQL.");
             return;
         }

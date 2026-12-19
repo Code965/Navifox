@@ -25,6 +25,7 @@ public partial class App : Application
             registrations.AddSingleton<IDialectProvider, PostgreSqlDialectProvider>();
             registrations.AddSingleton<IDialectProvider, SqlServerDialectProvider>();
             registrations.AddSingleton<IDialectProvider, SqliteDialectProvider>();
+            registrations.AddSingleton<IDialectProvider, Navifox.Dialects.Firestore.FirestoreDialectProvider>();
             registrations.AddSingleton<IConnectionProfileStore, ConnectionProfileStore>();
             registrations.AddSingleton<IDatabaseAccessService, DatabaseAccessService>();
             registrations.AddSingleton<IWindowLocator, WindowLocator>();
