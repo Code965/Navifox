@@ -168,8 +168,11 @@ public static partial class SchemaObjectSql
     /// <summary>Nome dell'oggetto definito da un CREATE (per riconoscere una rinomina o il nome di un oggetto nuovo).</summary>
     public static string? DefinedName(string definition)
     {
-        var m = Regex.Match(definition, @"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:CONSTRAINT\s+)?(?:FUNCTION|PROCEDURE|TRIGGER|EVENT)\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:`[^`]+`|""[^""]+""|[A-Za-z_][\w$]*)\.)?(?<name>`[^`]+`|""[^""]+""|[A-Za-z_][\w$]*)",
+        // Nomi tra `backtick` (MySQL), "virgolette" (PostgreSQL) o [parentesi quadre] (SQL Server), con o senza schema;
+        // anche CREATE OR ALTER e CREATE PROC di SQL Server.
+        const string part = @"(?:`[^`]+`|""[^""]+""|\[[^\]]+\]|[A-Za-z_][\w$#@]*)";
+        var m = Regex.Match(definition, @"\bCREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:CONSTRAINT\s+)?(?:FUNCTION|PROCEDURE|PROC|TRIGGER|EVENT)\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:" + part + @"\s*\.\s*)?(?<name>" + part + ")",
             RegexOptions.IgnoreCase);
-        return m.Success ? m.Groups["name"].Value.Trim('`', '"') : null;
+        return m.Success ? m.Groups["name"].Value.Trim('`', '"', '[', ']') : null;
     }
 }

@@ -11,6 +11,10 @@ public sealed class SchemaObjectSqlTests
     [InlineData("CREATE OR REPLACE FUNCTION public.calcola(a integer) RETURNS integer AS $$ SELECT a $$ LANGUAGE sql", "calcola")]
     [InlineData("CREATE TRIGGER tr_x BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1", "tr_x")]
     [InlineData("CREATE EVENT IF NOT EXISTS `pulizia` ON SCHEDULE EVERY 1 DAY DO SELECT 1", "pulizia")]
+    [InlineData("CREATE PROCEDURE [dbo].[usp_findUserById]\n    @user_id INT\nAS\nBEGIN SELECT 1; END", "usp_findUserById")]
+    [InlineData("CREATE OR ALTER PROC dbo.usp_x AS SELECT 1", "usp_x")]
+    [InlineData("CREATE FUNCTION [dbo] . [Calcola Totale] (@a INT) RETURNS INT AS BEGIN RETURN @a END", "Calcola Totale")]
+    [InlineData("CREATE TRIGGER [dbo].[tr_users] ON [dbo].[Users] AFTER INSERT AS SELECT 1", "tr_users")]
     public void DefinedNameReadsTheObjectName(string definition, string expected) =>
         Assert.Equal(expected, SchemaObjectSql.DefinedName(definition));
 
