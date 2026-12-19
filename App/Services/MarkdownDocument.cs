@@ -227,8 +227,11 @@ public static partial class MarkdownDocument
     public static string ToPlainText(IReadOnlyList<MarkdownBlock> blocks)
     {
         var text = new StringBuilder();
+        MarkdownBlock? previous = null;
         foreach (var block in blocks)
         {
+            if (previous is MarkdownListItem && block is not MarkdownListItem) text.AppendLine();
+            previous = block;
             switch (block)
             {
                 case MarkdownHeading h: text.AppendLine(Plain(h.Inlines)); break;

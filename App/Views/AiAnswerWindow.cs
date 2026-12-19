@@ -51,7 +51,7 @@ public sealed class AiAnswerWindow : Window
         _stop.Click += (_, _) => _cancel.Cancel();
         _copy.Click += async (_, _) =>
         {
-            try { if (Clipboard is { } clipboard) await clipboard.SetTextAsync(_answer); _status.Text = "Risposta copiata."; }
+            try { if (Clipboard is { } clipboard) await clipboard.SetTextAsync(_text.PlainText); _status.Text = "Risposta copiata."; }
             catch (Exception exception) { _status.Text = $"Impossibile copiare: {exception.Message}"; }
         };
         _openSql.Click += (_, _) => { if (SqlAssistant.ExtractSql(_answer) is { Length: > 0 } sql) openSql?.Invoke(sql); };

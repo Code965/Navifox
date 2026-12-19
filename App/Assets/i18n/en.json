@@ -2108,5 +2108,10 @@
  "Per i database Firebase l'accesso si gestisce con IAM e con le regole di sicurezza, dalla console Firebase o Google Cloud.": "For Firebase databases, access is managed with IAM and security rules from the Firebase or Google Cloud console.",
  "I database Firebase non hanno tabelle collegate da relazioni: il modello relazionale non è disponibile. I campi di ogni collezione si vedono aprendola o con «Informazioni oggetto».": "Firebase databases have no tables linked by relationships, so the relational model is not available. You can see each collection's fields by opening it or with \"Object information\".",
  "Nodo": "Node",
- "Nodi": "Nodes"
+ "Nodi": "Nodes",
+ "Copia tutta la risposta": "Copy the whole answer",
+ "Copia come Markdown": "Copy as Markdown",
+ "Copia codice": "Copy code",
+ "codice": "code",
+ "Copia tutta la risposta come testo (tasto destro sul testo per copiare una parte o il Markdown)": "Copy the whole answer as text (right-click the text to copy a part or the Markdown)"
 }

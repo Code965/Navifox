@@ -89,7 +89,9 @@ public partial class AssistantChatView : UserControl
     private async void OnCopyMessage(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { DataContext: ChatMessageViewModel message } || string.IsNullOrEmpty(message.Text)) return;
-        try { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(message.Text); }
+        // Le risposte dell'assistente si copiano come testo pulito (senza #, ** e `), pronte da incollare ovunque.
+        var text = message.IsUser ? message.Text : Navifox.App.Services.MarkdownDocument.ToPlainText(Navifox.App.Services.MarkdownDocument.Parse(message.Text));
+        try { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text); }
         catch (Exception exception) { if (_model is not null) _model.Status = $"Impossibile copiare: {exception.Message}"; }
     }
 }

@@ -60,9 +60,12 @@
                   <SelectableTextBlock Classes="chat-text" Text="{Binding Text}" IsVisible="{Binding IsUser}" />
                   <c:MarkdownView Markdown="{Binding Text}" IsVisible="{Binding !IsUser}" />
                   <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-                  <Button HorizontalAlignment="Left" Classes="icon-button" Click="OnCopyMessage" IsVisible="{Binding !IsUser}"
-                          ToolTip.Tip="Copia risposta" AutomationProperties.Name="Copia risposta">
-                    <c:NfIcon Kind="copy" Width="14" Height="14" />
+                  <Button HorizontalAlignment="Left" Classes="small-muted" Click="OnCopyMessage" IsVisible="{Binding !IsUser}"
+                          ToolTip.Tip="Copia tutta la risposta come testo (tasto destro sul testo per copiare una parte o il Markdown)" AutomationProperties.Name="Copia risposta">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <c:NfIcon Kind="copy" Width="13" Height="13" VerticalAlignment="Center" />
+                      <TextBlock Text="Copia" FontSize="11.5" VerticalAlignment="Center" />
+                    </StackPanel>
                   </Button>
                 </StackPanel>
               </Border>

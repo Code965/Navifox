@@ -39,10 +39,121 @@ public sealed class MarkdownView : Decorator
         Dispatcher.UIThread.Post(() => { _renderPending = false; Render(); }, DispatcherPriority.Background);
     }
 
+    /// <summary>
+    /// Titoli, paragrafi, elenchi e citazioni consecutivi stanno in un unico testo selezionabile, così si può selezionare
+    /// e copiare anche più paragrafi insieme; codice, tabelle e separatori sono riquadri a parte.
+    /// </summary>
     private void Render()
     {
         _panel.Children.Clear();
-        foreach (var block in MarkdownDocument.Parse(Markdown)) _panel.Children.Add(Block(block));
+        _lastFlow = null;
+        SelectableTextBlock? current = null;
+        foreach (var block in MarkdownDocument.Parse(Markdown))
+        {
+            if (block is MarkdownHeading or MarkdownParagraph or MarkdownListItem or MarkdownQuote)
+            {
+                if (current is null) _panel.Children.Add(current = NewText());
+                AppendFlow(current, block);
+                continue;
+            }
+            current = null;
+            _panel.Children.Add(Block(block));
+        }
+    }
+
+    private SelectableTextBlock NewText()
+    {
+        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 21, Inlines = new InlineCollection() };
+        AttachCopyMenu(text);
+        return text;
+    }
+
+    private void AppendFlow(SelectableTextBlock text, MarkdownBlock block)
+    {
+        var inlines = text.Inlines!;
+        // Riga vuota tra un blocco e l'altro; le voci di elenco consecutive restano attaccate.
+        if (inlines.Count > 0)
+        {
+            inlines.Add(new LineBreak());
+            if (block is not MarkdownListItem || _lastFlow is not MarkdownListItem) inlines.Add(new LineBreak());
+        }
+        _lastFlow = block;
+        switch (block)
+        {
+            case MarkdownHeading heading:
+                var size = heading.Level switch { 1 => 18.0, 2 => 16.0, 3 => 14.5, _ => 13.5 };
+                foreach (var inline in heading.Inlines)
+                {
+                    var element = Inline(inline);
+                    if (element is Run run) { run.FontSize = size; run.FontWeight = heading.Level <= 2 ? FontWeight.Bold : FontWeight.SemiBold; }
+                    inlines.Add(element);
+                }
+                break;
+            case MarkdownParagraph paragraph:
+                foreach (var inline in paragraph.Inlines) inlines.Add(Inline(inline));
+                break;
+            case MarkdownListItem item:
+                var marker = new Run(new string(' ', 2 + item.Depth * 4) + item.Marker + "  ") { FontWeight = FontWeight.Bold };
+                marker.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("AccentBrush"));
+                inlines.Add(marker);
+                foreach (var inline in item.Inlines) inlines.Add(Inline(inline));
+                break;
+            case MarkdownQuote quote:
+                var bar = new Run("▍ ");
+                bar.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("AccentBrush"));
+                inlines.Add(bar);
+                var first = true;
+                foreach (var inner in quote.Blocks)
+                {
+                    if (!first) { inlines.Add(new LineBreak()); inlines.Add(new Run("▍ ") { Foreground = bar.Foreground }); }
+                    first = false;
+                    var parts = inner switch
+                    {
+                        MarkdownParagraph p => p.Inlines,
+                        MarkdownHeading h => h.Inlines,
+                        MarkdownListItem l => [new MarkdownInline(l.Marker + " "), .. l.Inlines],
+                        _ => [new MarkdownInline(MarkdownDocument.ToPlainText([inner]))],
+                    };
+                    foreach (var inline in parts)
+                    {
+                        var element = Inline(inline);
+                        if (element is Run run)
+                        {
+                            run.FontStyle = FontStyle.Italic;
+                            run.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("SecondaryTextBrush"));
+                        }
+                        inlines.Add(element);
+                    }
+                }
+                break;
+        }
+    }
+
+    private MarkdownBlock? _lastFlow;
+
+    /// <summary>Tasto destro: copia la selezione, seleziona tutto, copia tutta la risposta come testo pulito o come Markdown.</summary>
+    private void AttachCopyMenu(SelectableTextBlock text)
+    {
+        var copy = new MenuItem { Header = "Copia", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
+        copy.Click += (_, _) => text.Copy();
+        var selectAll = new MenuItem { Header = "Seleziona tutto", InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
+        selectAll.Click += (_, _) => text.SelectAll();
+        var copyAll = new MenuItem { Header = "Copia tutta la risposta" };
+        copyAll.Click += async (_, _) => await CopyToClipboardAsync(PlainText);
+        var copyMarkdown = new MenuItem { Header = "Copia come Markdown" };
+        copyMarkdown.Click += async (_, _) => await CopyToClipboardAsync(Markdown ?? string.Empty);
+        var menu = new ContextMenu { ItemsSource = new object[] { copy, selectAll, new Separator(), copyAll, copyMarkdown } };
+        menu.Opening += (_, _) => copy.IsEnabled = !string.IsNullOrEmpty(text.SelectedText);
+        text.ContextMenu = menu;
+    }
+
+    /// <summary>Tutta la risposta senza simboli Markdown (titoli, ** e ` tolti), pronta da incollare.</summary>
+    public string PlainText => MarkdownDocument.ToPlainText(MarkdownDocument.Parse(Markdown));
+
+    private async Task CopyToClipboardAsync(string value)
+    {
+        try { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(value); }
+        catch (Exception) { /* appunti non disponibili */ }
     }
 
     private Control Block(MarkdownBlock block) => block switch
@@ -130,16 +241,13 @@ public sealed class MarkdownView : Decorator
         var copy = new Button { Classes = { "icon-button" }, Content = new NfIcon { Kind = "copy", Width = 13, Height = 13 } };
         ToolTip.SetTip(copy, "Copia codice");
         Avalonia.Automation.AutomationProperties.SetName(copy, "Copia codice");
-        copy.Click += async (_, _) =>
-        {
-            try { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(code.Code); }
-            catch (Exception) { /* appunti non disponibili: niente da fare */ }
-        };
+        copy.Click += async (_, _) => await CopyToClipboardAsync(code.Code);
         Grid.SetColumn(copy, 1);
         header.Children.Add(language);
         header.Children.Add(copy);
 
         var body = new SelectableTextBlock { Text = code.Code, FontFamily = new FontFamily(MonoFont), FontSize = 12.5, LineHeight = 19, TextWrapping = TextWrapping.NoWrap, Margin = new Thickness(12, 2, 12, 10) };
+        AttachCopyMenu(body);
         var scroll = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         var stack = new StackPanel();
         stack.Children.Add(header);
@@ -185,6 +293,7 @@ public sealed class MarkdownView : Decorator
                 var inlines = c < rows[r].Count ? rows[r][c] : [];
                 var text = Text(inlines, 12.5, r == 0 ? FontWeight.SemiBold : null);
                 text.TextWrapping = TextWrapping.NoWrap;
+                AttachCopyMenu(text);
                 var cell = new Border { Child = text, Padding = new Thickness(8, 4), BorderThickness = new Thickness(c == 0 ? 1 : 0, r == 0 ? 1 : 0, 1, 1) };
                 cell.Bind(Border.BorderBrushProperty, this.GetResourceObservable("BorderBrush"));
                 if (r == 0) cell.Bind(Border.BackgroundProperty, this.GetResourceObservable("InsetBrush"));
