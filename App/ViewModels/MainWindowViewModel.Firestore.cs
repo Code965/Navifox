@@ -24,7 +24,8 @@ public partial class MainWindowViewModel
             OpenModelCommand, OpenStructureSyncCommand, OpenDataSyncCommand, PasteTablesCommand, CopyTablesCommand, NewTableCommand,
             DesignTableCommand, OpenDataGeneratorCommand, ReviewTableWithAiCommand, CommentTableWithAiCommand,
         };
-        var extra = node.Kind == TreeNodeKind.Category && node.Category == "Tabelle"
+        // Firestore crea una collezione con un documento vuoto; il Realtime Database non salva nodi vuoti: si parte da un INSERT.
+        var extra = node.Kind == TreeNodeKind.Category && node.Category == "Tabelle" && node.Profile?.Kind == DatabaseKind.Firestore
             ? new[] { new ContextAction("Nuova collezione…", NewCollectionCommand, node, "plus"), ContextAction.Separator }
             : [];
         return Clean([.. extra, .. Filter(actions, blocked)]);

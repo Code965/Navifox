@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>The desktop client for relational databases, in Italian and English.</b><br>
-  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore — from a single window.
+  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore · Firebase Realtime Database — from a single window.
 </p>
 
 <p align="center"><a href="README.md">Italiano</a> · <b>English</b></p>
@@ -42,6 +42,7 @@ It is written in C# with [.NET 10](https://dotnet.microsoft.com/) and [Avalonia]
 | **SQL Server** | Azure SQL Database | SQL or Windows authentication, named instances (`server\INSTANCE`), scripts with `GO` |
 | **SQLite** | `.db`, `.sqlite`, `.sqlite3` files | structure changes with safe table rebuild |
 | **Firebase Firestore** | Google Cloud Firestore, Firebase Local Emulator Suite emulator | collections as tables, reduced SQL translated into Firestore queries, atomic batch saves |
+| **Firebase Realtime Database** | instances in every region, Firebase Local Emulator Suite emulator | top-level nodes as tables, same reduced SQL as Firestore, saves as one atomic multi-path update |
 
 Connections can go through an **SSH tunnel** (password or private key, with server fingerprint verification) and use **SSL/TLS**.
 
@@ -65,6 +66,15 @@ Firestore is a document database: NaviFox shows it as a database with **collecti
   `BEGIN` … `COMMIT` collects changes into an atomic batch. No JOIN, GROUP BY or functions: Firestore does not support them. Compound filters may need an index, which Firestore reports with a link to create it.
 - **Import/Export, dumps and backups** work as for the other databases; restoring replaces documents with the same id (`REPLACE INTO`).
 - Table designer, users, server monitor and ER model are not shown for Firestore, which has no fixed schema.
+
+### Firebase Realtime Database
+
+Same model as Firestore: **top-level nodes** (e.g. `records`, `users`) are tables, their children are rows (`__id` = node key), fields are columns. A simple child (text, number) appears in the `__value` column.
+
+- **Connection**: database URL (Firebase console › Realtime Database, above the data) and the same service account JSON key. When you load the key, NaviFox suggests the project's default URL; if the database is in another region it uses the address Firebase indicates.
+- **Grid and SQL editor** as for Firestore. Nested lists are opened by path: ``SELECT * FROM `users/u1/favorites` ``. New keys are generated like `push()` keys.
+- Grid saves and `BEGIN` … `COMMIT` become **a single multi-path update**, applied atomically.
+- Without conditions, paging happens on the server (by key); filters and sorting on other fields read the node and are applied by NaviFox, so they are slower on very large nodes.
 
 ## Features
 
@@ -320,7 +330,7 @@ On Linux, with .NET 10, Velopack 1.2.161 and the packaging tools installed:
 | Folder | Contents |
 |---|---|
 | `Core` | models, SQL generation (Design table, schema objects), script splitting, query safety analysis |
-| `Dialects` | one provider per database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore), SSH tunnel, encrypted connection store |
+| `Dialects` | one provider per database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore, Realtime Database), SSH tunnel, encrypted connection store |
 | `App` | Avalonia interface (MVVM), services, SQL assistant, updates |
 | `Tests` | xUnit tests |
 

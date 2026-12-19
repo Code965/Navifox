@@ -13,7 +13,7 @@ namespace Navifox.Dialects.Firestore;
 /// chiave primaria), i campi di primo livello colonne rilevate dai documenti. Le istruzioni passano da <see cref="FirestoreSql"/>.
 /// BEGIN/COMMIT/ROLLBACK raccolgono le scritture in un batch atomico.
 /// </summary>
-public sealed class FirestoreDialectProvider : IDialectProvider
+public class FirestoreDialectProvider : IDialectProvider
 {
     /// <summary>Documenti letti per rilevare i campi di una collezione.</summary>
     public const int SampleSize = 200;
@@ -24,19 +24,36 @@ public sealed class FirestoreDialectProvider : IDialectProvider
 
     private readonly Func<ConnectionProfile, CancellationToken, Task<IFirestoreStore>> _storeFactory;
 
+    private readonly DatabaseKind _kind;
+    // Nome del servizio nei messaggi e nelle proprietà («Firestore» o «Realtime Database»).
+    private readonly string _label;
+    private readonly string _container;
+
     public FirestoreDialectProvider() : this(null) { }
 
     /// <summary>Con <paramref name="storeFactory"/> si sostituisce l'accesso a Google (test, archivio in memoria).</summary>
-    public FirestoreDialectProvider(Func<ConnectionProfile, CancellationToken, Task<IFirestoreStore>>? storeFactory) =>
-        _storeFactory = storeFactory ?? ConnectGoogleAsync;
+    public FirestoreDialectProvider(Func<ConnectionProfile, CancellationToken, Task<IFirestoreStore>>? storeFactory)
+        : this(DatabaseKind.Firestore, storeFactory) { }
 
-    public DatabaseKind Kind => DatabaseKind.Firestore;
+    protected FirestoreDialectProvider(DatabaseKind kind, Func<ConnectionProfile, CancellationToken, Task<IFirestoreStore>>? storeFactory)
+    {
+        _kind = kind;
+        var realtime = kind == DatabaseKind.RealtimeDatabase;
+        _label = realtime ? "Realtime Database" : "Firestore";
+        _container = realtime ? "Nodo" : "Collezione";
+        _storeFactory = storeFactory ?? (realtime ? ConnectRealtimeAsync : ConnectGoogleAsync);
+    }
+
+    public DatabaseKind Kind => _kind;
 
     // ───────────────────────── Connessione ─────────────────────────
 
     public async Task<DbConnection> ConnectAsync(ConnectionProfile profile, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(profile.Host)) throw new InvalidOperationException("Indica l'ID del progetto Firebase / Google Cloud.");
+        if (string.IsNullOrWhiteSpace(profile.Host))
+            throw new InvalidOperationException(_kind == DatabaseKind.RealtimeDatabase
+                ? "Indica l'URL del Realtime Database (console Firebase › Realtime Database, in cima ai dati)."
+                : "Indica l'ID del progetto Firebase / Google Cloud.");
         var store = await _storeFactory(profile, cancellationToken).ConfigureAwait(false);
         var connection = new FirestoreConnection(store, profile.ReadOnly);
         ActivityRecording.Register(connection, profile);
@@ -60,6 +77,47 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         }
     }
 
+    private static async Task<IFirestoreStore> ConnectRealtimeAsync(ConnectionProfile profile, CancellationToken cancellationToken)
+    {
+        var key = string.Join("|", "rtdb", profile.Host.Trim().TrimEnd('/'), profile.FirestoreEmulatorHost ?? string.Empty,
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(profile.Password ?? string.Empty))));
+        var task = Stores.GetOrAdd(key, _ => CreateRealtimeAsync(profile));
+        try { return await task.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        catch (Exception) when (task.IsFaulted || task.IsCanceled)
+        {
+            Stores.TryRemove(KeyValuePair.Create(key, task));
+            throw;
+        }
+    }
+
+    private static async Task<IFirestoreStore> CreateRealtimeAsync(ConnectionProfile profile)
+    {
+        var json = string.IsNullOrWhiteSpace(profile.Password) ? null : profile.Password.Trim();
+        if (json is not null && !json.StartsWith('{'))
+            throw new InvalidOperationException("La chiave del service account deve essere il contenuto del file JSON scaricato dalla console Firebase (Impostazioni progetto › Account di servizio).");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await RealtimeDatabaseStore.ConnectAsync(profile.Host, json, profile.FirestoreEmulatorHost, timeout.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>Errori di Google tradotti in indicazioni pratiche (API non attiva, permessi, indice mancante).</summary>
+    public static Exception Explain(Exception error, string? projectId = null)
+    {
+        if (error is not Grpc.Core.RpcException rpc) return error;
+        var detail = rpc.Status.Detail ?? string.Empty;
+        var project = projectId ?? "del progetto";
+        if (detail.Contains("has not been used", StringComparison.OrdinalIgnoreCase) || detail.Contains("is disabled", StringComparison.OrdinalIgnoreCase)
+            || detail.Contains("database (default) does not exist", StringComparison.OrdinalIgnoreCase) || rpc.StatusCode == Grpc.Core.StatusCode.NotFound && detail.Contains("database", StringComparison.OrdinalIgnoreCase))
+            return new InvalidOperationException(
+                $"Nel progetto «{project}» non c'è un database Firestore (o la Cloud Firestore API è disattivata). " +
+                "Se l'app salva i dati nel Realtime Database, crea la connessione con il driver «Firebase Realtime Database». " +
+                $"Per usare Firestore crealo dalla console Firebase › Firestore Database › Crea database, oppure attiva l'API: https://console.cloud.google.com/apis/library/firestore.googleapis.com?project={projectId}", rpc);
+        if (rpc.StatusCode is Grpc.Core.StatusCode.PermissionDenied or Grpc.Core.StatusCode.Unauthenticated)
+            return new InvalidOperationException("Accesso negato da Firestore: usa la chiave di un service account del progetto con un ruolo che può leggere il database (ad esempio «Cloud Datastore User» o «Firebase Admin»).", rpc);
+        if (rpc.StatusCode == Grpc.Core.StatusCode.FailedPrecondition && detail.Contains("index", StringComparison.OrdinalIgnoreCase))
+            return new InvalidOperationException($"Firestore chiede un indice composto per questa query. Crealo dal link indicato: {detail}", rpc);
+        return new InvalidOperationException($"Firestore: {detail}", rpc);
+    }
+
     private static async Task<IFirestoreStore> CreateGoogleAsync(ConnectionProfile profile)
     {
         var json = string.IsNullOrWhiteSpace(profile.Password) ? null : profile.Password.Trim();
@@ -73,12 +131,13 @@ public sealed class FirestoreDialectProvider : IDialectProvider
             throw new InvalidOperationException("Nessuna credenziale Google trovata: carica la chiave JSON del service account nella connessione, oppure esegui «gcloud auth application-default login».", error);
         }
         // Verifica subito accesso e permessi con una lettura minima (una collezione che non esiste: costa al più una lettura).
-        await foreach (var _ in store.QueryAsync(new FirestoreQuery("__navifox_verifica__", Limit: 1), timeout.Token).ConfigureAwait(false)) break;
+        try { await foreach (var _ in store.QueryAsync(new FirestoreQuery("__navifox_verifica__", Limit: 1), timeout.Token).ConfigureAwait(false)) break; }
+        catch (Grpc.Core.RpcException error) { throw Explain(error, profile.Host.Trim()); }
         return store;
     }
 
     private static FirestoreConnection Firestore(DbConnection connection) =>
-        connection as FirestoreConnection ?? throw new InvalidOperationException("Connessione non Firestore.");
+        connection as FirestoreConnection ?? throw new InvalidOperationException("Connessione non Firebase.");
 
     private static string SchemaKey(IFirestoreStore store, string collection) => $"{store.ProjectId}|{store.DatabaseId}|{collection}";
 
@@ -93,7 +152,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     public async Task<IReadOnlyList<DatabaseObjectInfo>> ListTablesAsync(DbConnection connection, string database, string schema, CancellationToken cancellationToken)
     {
         var names = await Firestore(connection).Store.ListCollectionsAsync(null, cancellationToken).ConfigureAwait(false);
-        return names.Select(name => new DatabaseObjectInfo(name, "BASE TABLE", Comment: "Collezione", Engine: "Firestore")).ToArray();
+        return names.Select(name => new DatabaseObjectInfo(name, "BASE TABLE", Comment: _container, Engine: _label)).ToArray();
     }
 
     public async Task<IReadOnlyList<ColumnInfo>> GetColumnsAsync(DbConnection connection, string database, string schema, string table, CancellationToken cancellationToken)
@@ -178,7 +237,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     private static FirestoreStatement Parse(string sql)
     {
         try { return FirestoreSql.Parse(sql); }
-        catch (FormatException error) { throw new InvalidOperationException($"Firestore: {error.Message}", error); }
+        catch (FormatException error) { throw new InvalidOperationException($"SQL per Firebase: {error.Message}", error); }
     }
 
     /// <summary>
@@ -231,7 +290,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         {
             case FirestoreShowCollections show:
                 var names = await store.ListCollectionsAsync(show.DocumentPath, cancellationToken).ConfigureAwait(false);
-                return new QueryResult([new ColumnInfo("collezione", "string", false)], names.Select(n => (IReadOnlyList<object?>)[n]).ToArray(), -1, false);
+                return new QueryResult([new ColumnInfo(_container.ToLowerInvariant(), "string", false)], names.Select(n => (IReadOnlyList<object?>)[n]).ToArray(), -1, false);
             case FirestoreSelect { CountOnly: true } count:
                 var total = await store.CountAsync(Coerced(store, count.Query), cancellationToken).ConfigureAwait(false);
                 return new QueryResult([new ColumnInfo("COUNT(*)", "integer", false)], [[total]], -1, false);
@@ -251,7 +310,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
                 if (firestore.Pending is { } buffer)
                 {
                     if (buffer.Count + writes.Count > FirestoreLimits.MaxBatchWrites)
-                        throw new InvalidOperationException($"Una transazione Firestore accetta al massimo {FirestoreLimits.MaxBatchWrites} modifiche: salva a gruppi.");
+                        throw new InvalidOperationException($"Una transazione {_label} accetta al massimo {FirestoreLimits.MaxBatchWrites} modifiche: salva a gruppi.");
                     buffer.AddRange(writes);
                 }
                 else await ApplyInBatchesAsync(store, writes, atomic: false, cancellationToken).ConfigureAwait(false);
@@ -261,11 +320,11 @@ public sealed class FirestoreDialectProvider : IDialectProvider
 
     private static QueryResult Affected(int count) => new([], [], count, false);
 
-    private static async Task ApplyInBatchesAsync(IFirestoreStore store, IReadOnlyList<FirestoreWrite> writes, bool atomic, CancellationToken cancellationToken)
+    private async Task ApplyInBatchesAsync(IFirestoreStore store, IReadOnlyList<FirestoreWrite> writes, bool atomic, CancellationToken cancellationToken)
     {
         if (writes.Count == 0) return;
         if (atomic && writes.Count > FirestoreLimits.MaxBatchWrites)
-            throw new InvalidOperationException($"Una transazione Firestore accetta al massimo {FirestoreLimits.MaxBatchWrites} modifiche: salva a gruppi.");
+            throw new InvalidOperationException($"Una transazione {_label} accetta al massimo {FirestoreLimits.MaxBatchWrites} modifiche: salva a gruppi.");
         foreach (var chunk in writes.Chunk(FirestoreLimits.MaxBatchWrites))
             await store.ApplyAsync(chunk, cancellationToken).ConfigureAwait(false);
     }
@@ -393,7 +452,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         var store = Firestore(connection).Store;
         return Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>(
         [
-            KeyValuePair.Create("Servizio", "Google Cloud Firestore"),
+            KeyValuePair.Create("Servizio", _kind == DatabaseKind.RealtimeDatabase ? "Firebase Realtime Database" : "Google Cloud Firestore"),
             KeyValuePair.Create("Progetto", store.ProjectId),
             KeyValuePair.Create("Database", store.DatabaseId),
             KeyValuePair.Create("Endpoint", store.EndpointDescription),
@@ -404,7 +463,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     {
         var store = Firestore(connection).Store;
         var collections = await store.ListCollectionsAsync(null, cancellationToken).ConfigureAwait(false);
-        return [KeyValuePair.Create("Progetto", store.ProjectId), KeyValuePair.Create("Database", store.DatabaseId), KeyValuePair.Create("Collezioni", collections.Count.ToString(System.Globalization.CultureInfo.CurrentCulture))];
+        return [KeyValuePair.Create("Progetto", store.ProjectId), KeyValuePair.Create("Database", store.DatabaseId), KeyValuePair.Create(_kind == DatabaseKind.RealtimeDatabase ? "Nodi" : "Collezioni", collections.Count.ToString(System.Globalization.CultureInfo.CurrentCulture))];
     }
 
     public async Task<IReadOnlyList<KeyValuePair<string, string>>> GetTablePropertiesAsync(DbConnection connection, string database, string schema, string table, CancellationToken cancellationToken)
@@ -415,7 +474,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         columns ??= await GetColumnsAsync(connection, database, schema, table, cancellationToken).ConfigureAwait(false);
         return
         [
-            KeyValuePair.Create("Collezione", table),
+            KeyValuePair.Create(_container, table),
             KeyValuePair.Create("Documenti", count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)),
             KeyValuePair.Create("Campi rilevati", (columns.Count - 1).ToString(System.Globalization.CultureInfo.CurrentCulture)),
         ];
@@ -425,7 +484,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     {
         var columns = await GetColumnsAsync(connection, database, schema, table, cancellationToken).ConfigureAwait(false);
         var text = new StringBuilder();
-        text.AppendLine($"-- Collezione Firestore «{table}»: i documenti non hanno uno schema fisso.");
+        text.AppendLine($"-- {_container} {_label} «{table}»: i documenti non hanno uno schema fisso.");
         text.AppendLine($"-- Campi rilevati sui primi {SampleSize} documenti (nome: tipo più frequente):");
         foreach (var column in columns) text.AppendLine($"--   {column.Name}: {column.DataType}");
         text.AppendLine($"-- Esempio: SELECT * FROM {QuoteIdentifier(table)} WHERE campo = 'valore' ORDER BY campo LIMIT 100;");
@@ -434,7 +493,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
 
     public Task<TableDdl> GetTransferDdlAsync(DbConnection connection, string database, string sourceSchema, string targetSchema, string table, CancellationToken cancellationToken) =>
         // Le collezioni nascono con il primo documento: non serve creare nulla prima dei dati.
-        Task.FromResult(new TableDdl($"-- Collezione {QuoteIdentifier(table)}: creata con il primo documento.", []));
+        Task.FromResult(new TableDdl($"-- {_container} {QuoteIdentifier(table)}: creato con il primo documento.", []));
 
     public IReadOnlyList<SchemaObjectKind> SchemaObjectKinds => [];
 
@@ -467,7 +526,7 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         return new SchemaModel(tables, [], new HashSet<string>());
     }
 
-    private static NotSupportedException NotForFirestore(string what) => new($"{what} non sono disponibili per Firestore, che è un database documentale senza schema fisso.");
+    private NotSupportedException NotForFirestore(string what) => new($"{what} non sono disponibili per {_label}, che è un database documentale senza schema fisso.");
 
     // ───────────────────────── Server ─────────────────────────
 
@@ -475,13 +534,13 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     public Task<IReadOnlyList<KeyValuePair<string, string>>> GetServerVariablesAsync(DbConnection connection, CancellationToken cancellationToken) => GetServerPropertiesAsync(connection, cancellationToken);
     public Task<IReadOnlyList<KeyValuePair<string, string>>> GetServerStatusAsync(DbConnection connection, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]);
     public Task<ServerHealth> GetServerHealthAsync(DbConnection connection, CancellationToken cancellationToken) =>
-        Task.FromResult(new ServerHealth("Firestore", null, null, null, null, null, null, null, null));
+        Task.FromResult(new ServerHealth(_label, null, null, null, null, null, null, null, null));
     public string BuildKillSql(long processId, bool queryOnly) => throw NotForFirestore("Le sessioni del server");
     public Task<IReadOnlyList<CharsetInfo>> ListCharsetsAsync(DbConnection connection, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CharsetInfo>>([]);
     public Task<DatabaseOptions> GetDatabaseOptionsAsync(DbConnection connection, string database, CancellationToken cancellationToken) => Task.FromResult(new DatabaseOptions(database));
-    public string BuildCreateDatabaseSql(DatabaseOptions options) => throw new NotSupportedException("I database Firestore si creano dalla console Firebase o Google Cloud.");
-    public IReadOnlyList<string> BuildAlterDatabaseSql(DatabaseOptions current, DatabaseOptions updated) => throw new NotSupportedException("I database Firestore si gestiscono dalla console Firebase o Google Cloud.");
-    public string BuildDropDatabaseSql(string database) => throw new NotSupportedException("I database Firestore si eliminano dalla console Firebase o Google Cloud.");
+    public string BuildCreateDatabaseSql(DatabaseOptions options) => throw new NotSupportedException($"I database {_label} si creano dalla console Firebase o Google Cloud.");
+    public IReadOnlyList<string> BuildAlterDatabaseSql(DatabaseOptions current, DatabaseOptions updated) => throw new NotSupportedException($"I database {_label} si gestiscono dalla console Firebase o Google Cloud.");
+    public string BuildDropDatabaseSql(string database) => throw new NotSupportedException($"I database {_label} si eliminano dalla console Firebase o Google Cloud.");
     public string MaintenanceDatabase => "(default)";
     public void ClearPools() { }
     public bool SupportsDatabaseRename => false;
@@ -491,8 +550,8 @@ public sealed class FirestoreDialectProvider : IDialectProvider
     // ───────────────────────── Script ─────────────────────────
 
     public string DumpHeader(string database) =>
-        $"-- Esportazione Firestore di Navifox · database {database} · {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
-        "-- Lo script si può rieseguire su un altro database Firestore con Navifox (Esegui file SQL).\n\n";
+        $"-- Esportazione {_label} di Navifox · database {database} · {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
+        $"-- Lo script si può rieseguire su un altro database {_label} con Navifox (Esegui file SQL).\n\n";
 
     public string DumpFooter() => string.Empty;
 
@@ -513,4 +572,13 @@ public sealed class FirestoreDialectProvider : IDialectProvider
         var t when t.Contains("blob") || t.Contains("binary") || t.Contains("bytea") => "bytes",
         _ => "string",
     };
+}
+
+/// <summary>Firebase Realtime Database: stesso modello e stesso SQL ridotto di Firestore, letture e scritture con l'API REST.</summary>
+public sealed class RealtimeDatabaseDialectProvider : FirestoreDialectProvider
+{
+    public RealtimeDatabaseDialectProvider() : this(null) { }
+
+    public RealtimeDatabaseDialectProvider(Func<ConnectionProfile, CancellationToken, Task<IFirestoreStore>>? storeFactory)
+        : base(DatabaseKind.RealtimeDatabase, storeFactory) { }
 }

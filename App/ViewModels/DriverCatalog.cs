@@ -53,7 +53,7 @@ public sealed class DriverInfo
         ["Railway PostgreSQL"] = "railway", ["Railway MySQL"] = "railway", ["Couchbase"] = "couchbase", ["CouchDB"] = "apachecouchdb",
         ["ScyllaDB"] = "scylladb", ["ArangoDB"] = "arangodb", ["Trino"] = "trino", ["Apache Druid"] = "apachedruid", ["Databricks"] = "databricks",
         ["SAP HANA"] = "sap", ["Teradata"] = "teradata", ["Turso"] = "turso", ["SurrealDB"] = "surrealdb", ["Meilisearch"] = "meilisearch",
-        ["OpenSearch"] = "opensearch", ["Dgraph"] = "dgraph", ["Firebase Firestore"] = "firebase", ["Qdrant"] = "qdrant", ["Milvus"] = "milvus",
+        ["OpenSearch"] = "opensearch", ["Dgraph"] = "dgraph", ["Firebase Firestore"] = "firebase", ["Firebase Realtime Database"] = "firebase", ["Qdrant"] = "qdrant", ["Milvus"] = "milvus",
     };
 
     private static Controls.DriverLogo? LogoFor(string name) =>
@@ -149,6 +149,7 @@ public static class DriverCatalog
         new("Amazon DynamoDB", "Dy", "#4053D6", 50, 443, null, "Chiave-valore gestito su AWS", "NoSQL", "Cloud"),
         new("Azure Cosmos DB", "Co", "#2F7FC1", 45, 443, null, "Database multi-modello su Azure", "NoSQL", "Cloud"),
         new("Firebase Firestore", "Fs", "#DD2C00", 42, 443, DatabaseKind.Firestore, "Database documentale di Firebase", "NoSQL", "Cloud"),
+        new("Firebase Realtime Database", "Rt", "#FFA000", 41, 443, DatabaseKind.RealtimeDatabase, "Database JSON in tempo reale di Firebase", "NoSQL", "Cloud"),
         new("OpenSearch", "Os", "#005EB8", 33, 9200, null, "Ricerca e analisi (fork di Elasticsearch)", "Ricerca full-text", "NoSQL"),
         new("Meilisearch", "Me", "#FF5CAA", 27, 7700, null, "Motore di ricerca istantanea", "Ricerca full-text"),
         new("Qdrant", "Qd", "#DC244C", 26, 6333, null, "Database vettoriale", "Vettoriali", "NoSQL"),

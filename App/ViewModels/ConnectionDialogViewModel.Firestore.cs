@@ -10,7 +10,13 @@ namespace Navifox.App.ViewModels;
 /// </summary>
 public partial class ConnectionDialogViewModel
 {
-    public bool IsFirestore => SelectedKind == DatabaseKind.Firestore;
+    /// <summary>Database Firebase (Firestore o Realtime Database): chiave JSON, emulatore, niente porta/utente/SSH.</summary>
+    public bool IsFirestore => SelectedKind.IsDocumentStore();
+    /// <summary>Il campo «Database» serve solo a Firestore: per il Realtime Database il database è nell'URL.</summary>
+    public bool ShowsFirestoreDatabase => SelectedKind == DatabaseKind.Firestore;
+    public bool IsRealtimeDatabase => SelectedKind == DatabaseKind.RealtimeDatabase;
+    public int EmulatorColumn => ShowsFirestoreDatabase ? 1 : 0;
+    public string EmulatorWatermark => IsRealtimeDatabase ? "localhost:9000" : "localhost:8080";
     public bool ShowsSsh => !IsFirestore;
 
     /// <summary>La vista apre il selettore della chiave JSON e restituisce il percorso scelto.</summary>
@@ -55,6 +61,10 @@ public partial class ConnectionDialogViewModel
     private void NotifyFirestoreFields()
     {
         OnPropertyChanged(nameof(IsFirestore));
+        OnPropertyChanged(nameof(ShowsFirestoreDatabase));
+        OnPropertyChanged(nameof(IsRealtimeDatabase));
+        OnPropertyChanged(nameof(EmulatorColumn));
+        OnPropertyChanged(nameof(EmulatorWatermark));
         OnPropertyChanged(nameof(ShowsSsh));
         OnPropertyChanged(nameof(HasFirestoreKey));
         OnPropertyChanged(nameof(FirestoreKeySummary));
@@ -79,8 +89,10 @@ public partial class ConnectionDialogViewModel
             Password = text;
             if (json.RootElement.TryGetProperty("project_id", out var project) && project.GetString() is { Length: > 0 } projectId)
             {
-                if (string.IsNullOrWhiteSpace(Host) || Host == "localhost") Host = projectId;
-                if (Name is "Nuova connessione" or "Firebase Firestore") Name = projectId;
+                // Realtime Database: URL predefinito del progetto; se il database è in un'altra regione Navifox segue l'indirizzo indicato da Firebase.
+                if (string.IsNullOrWhiteSpace(Host) || Host == "localhost")
+                    Host = SelectedKind == DatabaseKind.RealtimeDatabase ? $"https://{projectId}-default-rtdb.firebaseio.com" : projectId;
+                if (Name is "Nuova connessione" or "Firebase Firestore" or "Firebase Realtime Database") Name = projectId;
             }
             StatusMessage = "Chiave caricata: verrà salvata cifrata insieme alla connessione.";
         }

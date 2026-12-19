@@ -2099,5 +2099,14 @@
  "Documenti": "Documents",
  "Campi rilevati": "Detected fields",
  "Progetto": "Project",
- "Servizio": "Service"
+ "Servizio": "Service",
+ "Database JSON in tempo reale di Firebase": "Firebase real-time JSON database",
+ "URL del database": "Database URL",
+ "L'URL è in console Firebase › Realtime Database, in cima ai dati. Caricando la chiave JSON Navifox propone quello predefinito del progetto e, se il database è in un'altra regione, usa l'indirizzo indicato da Firebase.": "The URL is in the Firebase console › Realtime Database, above the data. When you load the JSON key, Navifox suggests the project's default URL and, if the database is in another region, uses the address Firebase indicates.",
+ "Inserisci un nome e l'URL del Realtime Database (console Firebase › Realtime Database, in cima ai dati).": "Enter a name and the Realtime Database URL (Firebase console › Realtime Database, above the data).",
+ "Indirizzo dell'emulatore della Firebase Local Emulator Suite (Firestore di solito localhost:8080, Realtime Database localhost:9000): con l'emulatore la chiave non serve.": "Address of the Firebase Local Emulator Suite emulator (Firestore usually localhost:8080, Realtime Database localhost:9000): no key is needed with the emulator.",
+ "Per i database Firebase l'accesso si gestisce con IAM e con le regole di sicurezza, dalla console Firebase o Google Cloud.": "For Firebase databases, access is managed with IAM and security rules from the Firebase or Google Cloud console.",
+ "I database Firebase non hanno tabelle collegate da relazioni: il modello relazionale non è disponibile. I campi di ogni collezione si vedono aprendola o con «Informazioni oggetto».": "Firebase databases have no tables linked by relationships, so the relational model is not available. You can see each collection's fields by opening it or with \"Object information\".",
+ "Nodo": "Node",
+ "Nodi": "Nodes"
 }

@@ -37,7 +37,7 @@ public partial class MainWindowViewModel
             StatusMessage = "Seleziona un database nell’albero per aprire il modello relazionale.";
             return;
         }
-        if (NotForDocumentStore(context.Profile, "Modello", "Firestore non ha tabelle collegate da relazioni: il modello relazionale non è disponibile. I campi di ogni collezione si vedono aprendola o con «Informazioni oggetto».")) return;
+        if (NotForDocumentStore(context.Profile, "Modello", "I database Firebase non hanno tabelle collegate da relazioni: il modello relazionale non è disponibile. I campi di ogni collezione si vedono aprendola o con «Informazioni oggetto».")) return;
         var created = false;
         OpenOrSelect<ModelTabViewModel>(
             tab => tab.Database == context.Database && tab.Schema == context.Schema && tab.TabTitle.EndsWith($"({context.Profile.Name})", StringComparison.Ordinal),

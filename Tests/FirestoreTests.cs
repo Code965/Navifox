@@ -219,4 +219,14 @@ public sealed class FirestoreProviderTests
         Assert.Equal("(default)", DatabaseKind.Firestore.DefaultSchema("(default)"));
         Assert.True(DatabaseKind.Firestore.IsDocumentStore());
     }
+
+    [Fact]
+    public void ExplainsMissingFirestoreDatabase()
+    {
+        var rpc = new Grpc.Core.RpcException(new Grpc.Core.Status(Grpc.Core.StatusCode.PermissionDenied,
+            "Cloud Firestore API has not been used in project vinile-3e2cf before or it is disabled."));
+        var explained = FirestoreDialectProvider.Explain(rpc, "vinile-3e2cf");
+        Assert.Contains("Realtime Database", explained.Message);
+        Assert.Contains("project=vinile-3e2cf", explained.Message);
+    }
 }

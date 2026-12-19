@@ -99,9 +99,9 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
 
     partial void OnSelectedKindChanged(DatabaseKind value)
     {
-        PortText = value switch { DatabaseKind.MySql => "3306", DatabaseKind.SqlServer => "1433", DatabaseKind.Sqlite or DatabaseKind.Firestore => "0", _ => "5432" };
-        if (value is DatabaseKind.Sqlite or DatabaseKind.Firestore && Host == "localhost") Host = string.Empty;
-        if (value is not (DatabaseKind.Sqlite or DatabaseKind.Firestore) && string.IsNullOrWhiteSpace(Host)) Host = "localhost";
+        PortText = value switch { DatabaseKind.MySql => "3306", DatabaseKind.SqlServer => "1433", DatabaseKind.Sqlite or DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase => "0", _ => "5432" };
+        if (value is DatabaseKind.Sqlite or DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase && Host == "localhost") Host = string.Empty;
+        if (value is not (DatabaseKind.Sqlite or DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase) && string.IsNullOrWhiteSpace(Host)) Host = "localhost";
         NotifyFirestoreFields();
         OnPropertyChanged(nameof(IsFileBased));
         OnPropertyChanged(nameof(IsServerBased));
@@ -112,9 +112,9 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
 
     /// <summary>SQLite: al posto di host, porta e credenziali si sceglie il file.</summary>
     public bool IsFileBased => SelectedKind.IsFileBased();
-    public bool IsServerBased => !IsFileBased && SelectedKind != DatabaseKind.Firestore;
-    public string HostLabel => SelectedKind switch { DatabaseKind.Sqlite => "File del database", DatabaseKind.Firestore => "ID del progetto", DatabaseKind.SqlServer => "Server (host oppure host\\ISTANZA)", _ => "Host" };
-    public string HostWatermark => SelectedKind switch { DatabaseKind.Sqlite => "C:\\dati\\archivio.db (se non esiste viene creato)", DatabaseKind.Firestore => "mio-progetto (si compila caricando la chiave JSON)", DatabaseKind.SqlServer => "localhost\\SQLEXPRESS", _ => "localhost" };
+    public bool IsServerBased => !IsFileBased && !SelectedKind.IsDocumentStore();
+    public string HostLabel => SelectedKind switch { DatabaseKind.Sqlite => "File del database", DatabaseKind.Firestore => "ID del progetto", DatabaseKind.RealtimeDatabase => "URL del database", DatabaseKind.SqlServer => "Server (host oppure host\\ISTANZA)", _ => "Host" };
+    public string HostWatermark => SelectedKind switch { DatabaseKind.Sqlite => "C:\\dati\\archivio.db (se non esiste viene creato)", DatabaseKind.Firestore => "mio-progetto (si compila caricando la chiave JSON)", DatabaseKind.RealtimeDatabase => "https://progetto-default-rtdb.europe-west1.firebasedatabase.app", DatabaseKind.SqlServer => "localhost\\SQLEXPRESS", _ => "localhost" };
     public string UserWatermark => SelectedKind == DatabaseKind.SqlServer ? "Vuoto = autenticazione di Windows" : string.Empty;
 
     /// <summary>La vista apre il selettore di file e restituisce il percorso scelto.</summary>
@@ -294,6 +294,7 @@ public partial class ConnectionDialogViewModel(IDatabaseAccessService databaseAc
         if (string.IsNullOrWhiteSpace(Name) || (string.IsNullOrWhiteSpace(Host) && string.IsNullOrWhiteSpace(ConnectionStringOverride)))
         {
             StatusMessage = IsFileBased ? "Inserisci un nome e scegli il file del database."
+                : SelectedKind == DatabaseKind.RealtimeDatabase ? "Inserisci un nome e l'URL del Realtime Database (console Firebase › Realtime Database, in cima ai dati)."
                 : IsFirestore ? "Inserisci un nome e l'ID del progetto (oppure carica la chiave JSON del service account)."
                 : "Inserisci un nome e un host o una stringa di connessione.";
             return false;

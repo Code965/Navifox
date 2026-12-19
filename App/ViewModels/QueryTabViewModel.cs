@@ -268,7 +268,7 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
     public override string TabGlyph => IsConsole ? "terminal" : "file-code";
     public bool IsConsole { get; }
     public bool IsEditor => !IsConsole;
-    public string Prompt => $"{_profile.Kind switch { DatabaseKind.MySql => "mysql", DatabaseKind.SqlServer => "sqlcmd", DatabaseKind.Sqlite => "sqlite", DatabaseKind.Firestore => "firestore", _ => "psql" }}{(SelectedDatabase is null ? string.Empty : ":" + SelectedDatabase)}>";
+    public string Prompt => $"{_profile.Kind switch { DatabaseKind.MySql => "mysql", DatabaseKind.SqlServer => "sqlcmd", DatabaseKind.Sqlite => "sqlite", DatabaseKind.Firestore => "firestore", DatabaseKind.RealtimeDatabase => "rtdb", _ => "psql" }}{(SelectedDatabase is null ? string.Empty : ":" + SelectedDatabase)}>";
     public string Context => SelectedDatabase is null ? $"{_profile.Name} · server" : $"{_profile.Name} · {SelectedDatabase}";
     public ObservableCollection<ColumnInfo> Columns { get; } = [];
     public ObservableCollection<TableRowViewModel> Rows { get; } = [];

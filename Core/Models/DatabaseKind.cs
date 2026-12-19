@@ -7,7 +7,9 @@ public enum DatabaseKind
     SqlServer,
     Sqlite,
     /// <summary>Google Cloud Firestore (database documentale): collezioni come tabelle, SQL ridotto tradotto da Navifox.</summary>
-    Firestore
+    Firestore,
+    /// <summary>Firebase Realtime Database: albero JSON, i nodi di primo livello come tabelle, stesso SQL ridotto di Firestore.</summary>
+    RealtimeDatabase
 }
 
 public static class DatabaseKindExtensions
@@ -19,13 +21,14 @@ public static class DatabaseKindExtensions
         DatabaseKind.SqlServer => "SQL Server",
         DatabaseKind.Sqlite => "SQLite",
         DatabaseKind.Firestore => "Firestore",
+        DatabaseKind.RealtimeDatabase => "Realtime Database",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
     /// <summary>Schema predefinito di un database: MySQL = il database stesso, PostgreSQL = public, SQL Server = dbo, SQLite = main.</summary>
     public static string DefaultSchema(this DatabaseKind kind, string database) => kind switch
     {
-        DatabaseKind.MySql or DatabaseKind.Firestore => database,
+        DatabaseKind.MySql or DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase => database,
         DatabaseKind.SqlServer => "dbo",
         DatabaseKind.Sqlite => "main",
         _ => "public"
@@ -38,7 +41,7 @@ public static class DatabaseKindExtensions
     public static bool IsFileBased(this DatabaseKind kind) => kind == DatabaseKind.Sqlite;
 
     /// <summary>Database documentale senza schema fisso (Firestore): niente progettazione tabelle, viste, utenti o monitor.</summary>
-    public static bool IsDocumentStore(this DatabaseKind kind) => kind == DatabaseKind.Firestore;
+    public static bool IsDocumentStore(this DatabaseKind kind) => kind is DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase;
 
     /// <summary>Istruzione che apre una transazione esplicita.</summary>
     public static string BeginTransactionSql(this DatabaseKind kind) => kind switch

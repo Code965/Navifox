@@ -39,7 +39,8 @@ public sealed class GoogleFirestoreStore : IFirestoreStore
         }
         else
         {
-            if (!string.IsNullOrWhiteSpace(credentialsJson)) builder.JsonCredentials = credentialsJson;
+            if (!string.IsNullOrWhiteSpace(credentialsJson))
+                builder.GoogleCredential = Google.Apis.Auth.OAuth2.CredentialFactory.FromJson<Google.Apis.Auth.OAuth2.ServiceAccountCredential>(credentialsJson).ToGoogleCredential();
             endpoint = "Google Cloud";
         }
         var db = await builder.BuildAsync(cancellationToken).ConfigureAwait(false);

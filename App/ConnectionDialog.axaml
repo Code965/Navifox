@@ -197,6 +197,8 @@
               <ComboBox ItemsSource="{Binding SslModes}" SelectedItem="{Binding SelectedSslMode, Mode=TwoWay}" HorizontalAlignment="Stretch" />
             </StackPanel>
           </Grid>
+          <TextBlock IsVisible="{Binding IsRealtimeDatabase}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
+                     Text="L'URL è in console Firebase › Realtime Database, in cima ai dati. Caricando la chiave JSON Navifox propone quello predefinito del progetto e, se il database è in un'altra regione, usa l'indirizzo indicato da Firebase." />
           <StackPanel Spacing="9" IsVisible="{Binding IsFirestore}">
             <StackPanel Spacing="5">
               <TextBlock Text="Chiave del service account (JSON)" Classes="field-label" />
@@ -209,13 +211,13 @@
                          FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
-              <StackPanel Spacing="5">
+              <StackPanel Spacing="5" IsVisible="{Binding ShowsFirestoreDatabase}">
                 <TextBlock Text="Database" Classes="field-label" />
                 <TextBox Text="{Binding Database}" Watermark="(default)" />
               </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5">
+              <StackPanel Grid.Column="{Binding EmulatorColumn}" Spacing="5">
                 <TextBlock Text="Emulatore (facoltativo)" Classes="field-label" />
-                <TextBox Text="{Binding FirestoreEmulator}" Watermark="localhost:8080" ToolTip.Tip="Indirizzo dell'emulatore Firestore della Firebase Local Emulator Suite: con l'emulatore la chiave non serve." />
+                <TextBox Text="{Binding FirestoreEmulator}" Watermark="{Binding EmulatorWatermark}" ToolTip.Tip="Indirizzo dell'emulatore della Firebase Local Emulator Suite (Firestore di solito localhost:8080, Realtime Database localhost:9000): con l'emulatore la chiave non serve." />
               </StackPanel>
             </Grid>
           </StackPanel>

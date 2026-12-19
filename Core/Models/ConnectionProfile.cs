@@ -45,7 +45,7 @@ public sealed record ConnectionProfile
     {
         DatabaseKind.Sqlite => System.IO.Path.GetFileName(Host),
         // Firestore: l'ID del progetto (con l'emulatore anche il suo indirizzo).
-        DatabaseKind.Firestore => FirestoreEmulatorHost is { } emulator ? $"{Host} @ {emulator}" : Host,
+        DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase => FirestoreEmulatorHost is { } emulator ? $"{Host} @ {emulator}" : Host,
         // Istanza con nome (server\ISTANZA): la porta non si usa.
         DatabaseKind.SqlServer when Host.Contains('\\') && Port is 0 or 1433 => Host,
         _ => $"{Host}:{EffectivePort}",
@@ -86,7 +86,7 @@ public sealed record ConnectionProfile
         DatabaseKind.PostgreSql => 5432,
         DatabaseKind.SqlServer => 1433,
         DatabaseKind.Sqlite => 0,
-        DatabaseKind.Firestore => 443,
+        DatabaseKind.Firestore or DatabaseKind.RealtimeDatabase => 443,
         _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null)
     };
 }

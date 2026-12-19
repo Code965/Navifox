@@ -150,9 +150,17 @@ public static class FirestoreValues
         JsonArray array => (IReadOnlyList<object?>)array.Select(FromNode).ToList(),
         JsonValue value when value.GetValueKind() == JsonValueKind.String => value.GetValue<string>(),
         JsonValue value when value.GetValueKind() is JsonValueKind.True or JsonValueKind.False => value.GetValue<bool>(),
-        JsonValue value when value.GetValueKind() == JsonValueKind.Number => value.TryGetValue<long>(out var whole) ? whole : value.GetValue<double>(),
+        JsonValue value when value.GetValueKind() == JsonValueKind.Number => Number(value),
         _ => null,
     };
+
+    // Numeri interi → long, gli altri → double (anche per i valori letti da un documento JSON).
+    private static object Number(JsonValue value)
+    {
+        if (value.TryGetValue<long>(out var whole)) return whole;
+        if (value.TryGetValue<JsonElement>(out var element) && element.TryGetInt64(out var parsed)) return parsed;
+        return value.GetValue<double>();
+    }
 
     /// <summary>Normalizza i numeri .NET ai tipi di Firestore (interi → long, decimali → double).</summary>
     public static object? Normalize(object? value) => value switch

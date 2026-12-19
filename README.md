@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Il client desktop per database relazionali, in italiano.</b><br>
-  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore — da un'unica finestra.
+  MySQL · MariaDB · PostgreSQL · SQL Server · SQLite · Firebase Firestore · Firebase Realtime Database — da un'unica finestra.
 </p>
 
 <p align="center"><b>Italiano</b> · <a href="README.en.md">English</a></p>
@@ -42,6 +42,7 @@ modello ER, trasferimento e sincronizzazione dei dati, backup, monitor del serve
 | **SQL Server** | Azure SQL Database | autenticazione SQL o di Windows, istanze con nome (`server\ISTANZA`), script con `GO` |
 | **SQLite** | file `.db`, `.sqlite`, `.sqlite3` | modifica della struttura con ricostruzione sicura della tabella |
 | **Firebase Firestore** | Google Cloud Firestore, emulatore della Firebase Local Emulator Suite | collezioni come tabelle, SQL ridotto tradotto in query Firestore, salvataggi in batch atomici |
+| **Firebase Realtime Database** | istanze in tutte le regioni, emulatore della Firebase Local Emulator Suite | nodi di primo livello come tabelle, stesso SQL ridotto di Firestore, salvataggi con un aggiornamento multi-percorso atomico |
 
 Le connessioni possono passare da un **tunnel SSH** (password o chiave privata, con verifica dell'impronta del server) e usare **SSL/TLS**.
 
@@ -65,6 +66,15 @@ Firestore è un database documentale: NaviFox lo mostra come un database con le 
   `BEGIN` … `COMMIT` raccoglie le modifiche in un batch atomico. Niente JOIN, GROUP BY o funzioni: Firestore non li supporta. I filtri composti possono richiedere un indice, che Firestore segnala con il link per crearlo.
 - **Import/Export, dump e backup** funzionano come per gli altri database; il ripristino sostituisce i documenti con lo stesso id (`REPLACE INTO`).
 - Progettazione tabelle, utenti, monitor del server e modello ER non compaiono per Firestore, che non ha uno schema fisso.
+
+### Firebase Realtime Database
+
+Stesso modello di Firestore: i **nodi di primo livello** (es. `vinili`, `utenti`) sono le tabelle, i loro figli le righe (`__id` = chiave del nodo), i campi le colonne. Un figlio semplice (testo, numero) compare nella colonna `__value`.
+
+- **Connessione**: URL del database (console Firebase › Realtime Database, in cima ai dati) e la stessa chiave JSON del service account. Caricando la chiave NaviFox propone l'URL predefinito del progetto; se il database è in un'altra regione usa l'indirizzo indicato da Firebase.
+- **Griglia ed editor SQL** come per Firestore. Le sottoliste si aprono con il percorso: ``SELECT * FROM `utenti/u1/preferiti` ``. Le chiavi nuove sono generate come quelle di `push()`.
+- I salvataggi della griglia e `BEGIN` … `COMMIT` diventano **un solo aggiornamento multi-percorso**, applicato in modo atomico.
+- Senza condizioni la paginazione avviene sul server (per chiave); filtri e ordinamenti sugli altri campi leggono il nodo e vengono applicati da NaviFox, quindi su nodi molto grandi sono più lenti.
 
 ## Funzionalità
 
@@ -320,7 +330,7 @@ Su Linux, con .NET 10, Velopack 1.2.161 e gli strumenti di packaging installati:
 | Cartella | Contenuto |
 |---|---|
 | `Core` | modelli, generazione SQL (Progetta tabella, oggetti di schema), divisione degli script, analisi di sicurezza delle query |
-| `Dialects` | un provider per ogni database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore), tunnel SSH, archivio cifrato delle connessioni |
+| `Dialects` | un provider per ogni database (MySQL, PostgreSQL, SQL Server, SQLite, Firestore, Realtime Database), tunnel SSH, archivio cifrato delle connessioni |
 | `App` | interfaccia Avalonia (MVVM), servizi, assistente SQL, aggiornamenti |
 | `Tests` | test xUnit |
 
