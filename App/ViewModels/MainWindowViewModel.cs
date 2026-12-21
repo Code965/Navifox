@@ -393,6 +393,9 @@ public partial class MainWindowViewModel : ObservableObject
     private void CancelOperation()
     {
         _activeOperation?.Cancel();
+        _tableLoads.Cancel();
+        _tableLoads.Dispose();
+        _tableLoads = new CancellationTokenSource();
         _treeOperations.Cancel();
         _treeOperations.Dispose();
         _treeOperations = new CancellationTokenSource();
@@ -653,7 +656,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void EndTreeLoad()
     {
         _pendingTreeLoads = Math.Max(0, _pendingTreeLoads - 1);
-        IsBusy = _pendingTreeLoads > 0 || _activeOperation is not null;
+        IsBusy = AnyWorkRunning;
     }
 
     private void UpdateActiveContext(TreeNodeViewModel node)
@@ -801,12 +804,27 @@ public partial class MainWindowViewModel : ObservableObject
         tab.OpenImportWizard = path => OpenImportWizardAsync(new TreeNodeViewModel(table, "table", TreeNodeKind.Table, profile, database, schema, isView ? "Viste" : "Tabelle"), path);
         OpenTabs.Add(tab);
         SelectedTab = tab;
-        await RunOperationAsync(async token =>
+        // Ogni tabella carica per conto suo: aprirne un'altra mentre questa carica non deve annullarne il caricamento
+        // (prima restava vuota fino a F5). «Interrompi» le ferma tutte.
+        _pendingTableLoads++;
+        IsBusy = true;
+        var timer = Stopwatch.StartNew();
+        try
         {
-            await tab.LoadAsync(token);
-            StatusMessage = tab.StatusMessage;
-        }, CancellationToken.None);
+            await tab.LoadAsync(_tableLoads.Token);
+            if (SelectedTab == tab) StatusMessage = tab.StatusMessage;
+        }
+        finally
+        {
+            _pendingTableLoads = Math.Max(0, _pendingTableLoads - 1);
+            ElapsedTime = $"{timer.Elapsed.TotalSeconds:0.00} s";
+            IsBusy = AnyWorkRunning;
+        }
     }
+
+    private int _pendingTableLoads;
+    private CancellationTokenSource _tableLoads = new();
+    private bool AnyWorkRunning => _pendingTreeLoads > 0 || _pendingTableLoads > 0 || _activeOperation is not null;
 
     /// <summary>Tipo (TABLE/VIEW) dell'oggetto, se già caricato nell'albero.</summary>
     private string? FindObjectKind(Guid profileId, string database, string schema, string table) =>
@@ -833,7 +851,7 @@ public partial class MainWindowViewModel : ObservableObject
             timer.Stop();
             ElapsedTime = $"{timer.Elapsed.TotalSeconds:0.00} s";
             if (ReferenceEquals(_activeOperation, linked)) _activeOperation = null;
-            IsBusy = _pendingTreeLoads > 0 || _activeOperation is not null;
+            IsBusy = AnyWorkRunning;
         }
     }
 

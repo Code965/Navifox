@@ -81,6 +81,7 @@ public abstract class AdoDialectProvider : IDialectProvider
     {
         var sql = $"SELECT COUNT(*) FROM {QuoteIdentifier(schema)}.{QuoteIdentifier(table)}" + (string.IsNullOrWhiteSpace(where) ? string.Empty : $" WHERE {where}");
         await using var command = CreateCommand(connection, sql);
+        command.CommandTimeout = 0; // su tabelle enormi COUNT(*) supera i 30 s predefiniti; si interrompe col token
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
     }
 

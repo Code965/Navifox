@@ -167,7 +167,6 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
             }
             var where = EffectiveWhere;
             var page = await _provider.QueryPagedAsync(connection, Schema, TableName, _pageIndex, PageSize, token, where, _appliedOrderBy);
-            TotalRows = await _provider.CountRowsAsync(connection, Schema, TableName, where, token);
             var byName = _metadata.ToDictionary(column => column.Name, StringComparer.Ordinal);
             var columns = page.Columns.Select(column => byName.TryGetValue(column.Name, out var meta) ? meta : column).ToArray();
             if (!Columns.Select(column => column.Name).SequenceEqual(columns.Select(column => column.Name)))
@@ -183,9 +182,77 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
             CurrentCell = null;
             PageLabel = $"{_pageIndex + 1}";
             SqlPreview = BuildSelectSql(withPaging: true);
+            // Le righe si vedono subito; il totale (COUNT(*), lento sulle tabelle enormi) arriva dopo.
+            if (_transaction is not null) await CountInTransactionAsync(connection, where, token);
+            else StartCount(where);
             UpdateRecordLabel();
             StatusMessage = $"{Rows.Count:N0} righe caricate";
         }, cancellationToken);
+    }
+
+    // ───────────── Conteggio totale ─────────────
+
+    private CancellationTokenSource? _counting;
+    private string? _countedWhere;
+
+    /// <summary>Conteggio del totale in corso (in background, su una connessione a parte).</summary>
+    [ObservableProperty] private bool _isCounting;
+
+    /// <summary>Il conteggio in corso o l'ultimo terminato (per chi deve attenderlo, ad esempio i test).</summary>
+    public Task CountTask { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Conta le righe senza bloccare la griglia: su tabelle molto grandi COUNT(*) può durare a lungo e non deve
+    /// impedire di vedere i dati né farli sparire se va in errore. Con lo stesso filtro resta visibile il totale precedente.
+    /// </summary>
+    private void StartCount(string? where)
+    {
+        _counting?.Cancel();
+        var source = new CancellationTokenSource();
+        _counting = source;
+        if (!string.Equals(_countedWhere, where, StringComparison.Ordinal)) TotalRows = -1;
+        _countedWhere = where;
+        IsCounting = true;
+        CountTask = CountInBackgroundAsync(where, source);
+    }
+
+    private async Task CountInBackgroundAsync(string? where, CancellationTokenSource source)
+    {
+        try
+        {
+            await using var connection = await _databaseAccess.OpenAsync(_profile, Database, source.Token);
+            var total = await _provider.CountRowsAsync(connection, Schema, TableName, where, source.Token);
+            if (!source.IsCancellationRequested) TotalRows = total;
+        }
+        catch (Exception) when (!source.IsCancellationRequested)
+        {
+            TotalRows = -1; // totale non disponibile: si mostra «?», i dati restano
+            _countedWhere = null;
+        }
+        catch (Exception) { /* conteggio annullato da un nuovo caricamento */ }
+        finally
+        {
+            if (ReferenceEquals(_counting, source))
+            {
+                _counting = null;
+                IsCounting = false;
+                UpdateRecordLabel();
+                NotifyCommands();
+            }
+            source.Dispose();
+        }
+    }
+
+    /// <summary>In una transazione aperta la connessione è una sola: si conta dopo aver letto la pagina, senza far fallire il caricamento.</summary>
+    private async Task CountInTransactionAsync(DbConnection connection, string? where, CancellationToken token)
+    {
+        try
+        {
+            TotalRows = await _provider.CountRowsAsync(connection, Schema, TableName, where, token);
+            _countedWhere = where;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { TotalRows = -1; _countedWhere = null; }
     }
 
     [RelayCommand(CanExecute = nameof(CanGoPrevious))]
@@ -222,7 +289,11 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     private bool CanGoNext() => HasMore && !IsBusy;
 
     [RelayCommand]
-    private void Stop() => _running?.Cancel();
+    private void Stop()
+    {
+        _running?.Cancel();
+        _counting?.Cancel();
+    }
 
     [RelayCommand]
     private void ToggleLimitPanel() => IsLimitPanelOpen = !IsLimitPanelOpen;
@@ -735,6 +806,7 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
     public override async ValueTask CloseAsync()
     {
         _running?.Cancel();
+        _counting?.Cancel();
         if (_transaction is null) return;
         try { await _provider.ExecuteAsync(_transaction, "ROLLBACK", 0, CancellationToken.None); }
         catch { /* la connessione viene comunque chiusa */ }
@@ -786,10 +858,12 @@ public partial class TableTabViewModel : WorkspaceTabViewModel
 
     private void UpdateRecordLabel()
     {
-        var total = TotalRows < 0 ? "?" : TotalRows.ToString("N0");
+        var total = TotalRows < 0 ? (IsCounting ? "conteggio…" : "?") : TotalRows.ToString("N0");
         var index = CurrentRow is null ? -1 : Rows.IndexOf(CurrentRow);
         var inPage = PageSize == 0 ? string.Empty : $" nella pagina {_pageIndex + 1}";
-        var totals = TotalRows >= 0 && TotalRows != Rows.Count ? $" · {total} totali" : string.Empty;
+        var totals = TotalRows >= 0 && TotalRows != Rows.Count ? $" · {total} totali"
+            : TotalRows < 0 && IsCounting && (HasMore || _pageIndex > 0) ? " · conteggio del totale…"
+            : string.Empty;
         RecordLabel = index < 0
             ? $"{Rows.Count:N0} record{inPage}{totals}"
             : $"Record {index + 1:N0} di {Rows.Count:N0}{inPage}{totals}";
