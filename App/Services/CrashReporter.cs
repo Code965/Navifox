@@ -22,10 +22,22 @@ public static class CrashReporter
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            Save(e.Exception, "operazione in background");
+            if (!IsMissingDesktopService(e.Exception)) Save(e.Exception, "operazione in background");
             e.SetObserved();
         };
     }
+
+    /// <summary>
+    /// Linux: un servizio D-Bus facoltativo del desktop (menu globale, notifiche…) non è presente. Dipende dall'ambiente
+    /// e non compromette nulla: non è un errore da segnalare.
+    /// </summary>
+    public static bool IsMissingDesktopService(Exception exception) => exception is AggregateException aggregate
+        ? aggregate.InnerExceptions.Count > 0 && aggregate.InnerExceptions.All(IsMissingDesktopService)
+        : exception is Tmds.DBus.Protocol.DBusException && IsMissingServiceText(exception.Message);
+
+    private static bool IsMissingServiceText(string text) =>
+        text.Contains("org.freedesktop.DBus.Error.ServiceUnknown", StringComparison.Ordinal)
+        || text.Contains("org.freedesktop.DBus.Error.NameHasNoOwner", StringComparison.Ordinal);
 
     /// <summary>Dopo l'avvio di Avalonia (il Dispatcher non va toccato prima): errori sull'interfaccia
     /// salvati e proposti per la segnalazione, senza chiudere il programma.</summary>
@@ -47,6 +59,12 @@ public static class CrashReporter
             var pending = Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.txt").Where(f => !f.EndsWith(".sent.txt", StringComparison.Ordinal) && !f.EndsWith(".seen.txt", StringComparison.Ordinal)).OrderByDescending(File.GetLastWriteTime).FirstOrDefault() : null;
             if (pending is null) return;
             var report = await File.ReadAllTextAsync(pending);
+            // Salvata da una versione precedente che segnalava anche il menu globale mancante.
+            if (report.Contains("com.canonical.AppMenu.Registrar", StringComparison.Ordinal) && IsMissingServiceText(report))
+            {
+                File.Move(pending, Path.ChangeExtension(pending, ".seen.txt"), overwrite: true);
+                return;
+            }
             await AskAsync(report, pending, "Navifox si è chiuso per un errore durante l'ultima sessione.");
         }
         catch (Exception) { /* la segnalazione non deve mai impedire l'avvio */ }

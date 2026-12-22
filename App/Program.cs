@@ -16,5 +16,8 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()
+        // Navifox non usa il menu globale del desktop: senza questo Avalonia cerca com.canonical.AppMenu.Registrar,
+        // che su GNOME/Zorin non esiste, e l'errore finiva tra le segnalazioni.
+        .With(new X11PlatformOptions { UseDBusMenu = false })
         .LogToTrace();
 }
