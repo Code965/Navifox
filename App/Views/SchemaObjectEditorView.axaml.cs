@@ -20,6 +20,7 @@ public partial class SchemaObjectEditorView : UserControl
             _viewModel = DataContext as SchemaObjectEditorViewModel;
             if (_viewModel is null) return;
             _viewModel.PropertyChanged += OnViewModelChanged;
+            Editor.CompletionSource = _viewModel;
             if (Editor.Text != _viewModel.Definition) Editor.Text = _viewModel.Definition;
         };
     }

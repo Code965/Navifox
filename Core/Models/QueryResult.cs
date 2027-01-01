@@ -7,7 +7,14 @@ public sealed record QueryResult(
     int RecordsAffected,
     bool Truncated)
 {
+    /// <summary>Chiave in Exception.Data con i messaggi ricevuti prima dell'errore.</summary>
+    public const string MessagesKey = "Navifox.Messages";
+
     public bool HasResultSet => Columns.Count > 0;
+    /// <summary>Altri result set della stessa istruzione (es. una procedura con più SELECT).</summary>
+    public IReadOnlyList<QueryResult> More { get; init; } = [];
+    /// <summary>Messaggi del server (PRINT, RAISERROR informativi).</summary>
+    public IReadOnlyList<string> Messages { get; init; } = [];
 }
 
 /// <summary>Opzioni di un database (set di caratteri / collation per MySQL, codifica per PostgreSQL).</summary>

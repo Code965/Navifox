@@ -15,6 +15,9 @@ public interface IDialogService
     Task<bool> ShowDatabaseDialogAsync(DatabaseDialogViewModel viewModel);
     Task<string?> PickOpenFileAsync(string title, params FileFilter[] filters);
     Task<string?> PickSaveFileAsync(string title, string suggestedName, string defaultExtension, params FileFilter[] filters);
+    /// <summary>Come <see cref="PickSaveFileAsync"/>, aprendo la finestra nella cartella indicata.</summary>
+    Task<string?> PickSaveFileInAsync(string folder, string title, string suggestedName, string defaultExtension, params FileFilter[] filters) =>
+        PickSaveFileAsync(title, suggestedName, defaultExtension, filters);
     Task<bool> ShowDialogAsync(Window dialog);
     Task ShowExportWizardAsync(ExportWizardViewModel viewModel);
     Task<string?> PickFolderAsync(string title);
@@ -107,11 +110,18 @@ public sealed class DialogService(IWindowLocator windowLocator) : IDialogService
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
-    public async Task<string?> PickSaveFileAsync(string title, string suggestedName, string defaultExtension, params FileFilter[] filters)
+    public Task<string?> PickSaveFileAsync(string title, string suggestedName, string defaultExtension, params FileFilter[] filters) =>
+        PickSaveAsync(null, title, suggestedName, defaultExtension, filters);
+
+    public Task<string?> PickSaveFileInAsync(string folder, string title, string suggestedName, string defaultExtension, params FileFilter[] filters) =>
+        PickSaveAsync(folder, title, suggestedName, defaultExtension, filters);
+
+    private async Task<string?> PickSaveAsync(string? folder, string title, string suggestedName, string defaultExtension, FileFilter[] filters)
     {
         var file = await Owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
+            SuggestedStartLocation = folder is null ? null : await Owner.StorageProvider.TryGetFolderFromPathAsync(folder),
             SuggestedFileName = suggestedName,
             DefaultExtension = defaultExtension,
             ShowOverwritePrompt = true,

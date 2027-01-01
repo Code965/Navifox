@@ -14,36 +14,6 @@ namespace Navifox.App.ViewModels;
 /// </summary>
 public partial class TableDesignerViewModel : WorkspaceTabViewModel
 {
-    private static readonly string[] MySqlTypes =
-    [
-        "int", "bigint", "smallint", "tinyint", "mediumint", "decimal", "float", "double", "bit", "bool",
-        "varchar", "char", "text", "tinytext", "mediumtext", "longtext", "json",
-        "date", "datetime", "timestamp", "time", "year",
-        "blob", "tinyblob", "mediumblob", "longblob", "binary", "varbinary", "enum('a','b')", "set('a','b')",
-        "geometry", "point", "linestring", "polygon",
-    ];
-
-    private static readonly string[] PostgresTypes =
-    [
-        "integer", "bigint", "smallint", "serial", "bigserial", "numeric", "real", "double precision", "boolean",
-        "varchar", "char", "text", "uuid", "json", "jsonb", "bytea",
-        "date", "timestamp", "timestamptz", "time", "timetz", "interval",
-        "inet", "cidr", "macaddr", "money", "xml", "tsvector", "point", "integer[]", "text[]",
-    ];
-
-    private static readonly string[] SqlServerTypes =
-    [
-        "int", "bigint", "smallint", "tinyint", "bit", "decimal", "numeric", "money", "float", "real",
-        "nvarchar", "varchar", "nchar", "char", "nvarchar(max)", "varchar(max)", "uniqueidentifier",
-        "date", "datetime2", "datetime", "datetimeoffset", "time", "smalldatetime",
-        "varbinary", "varbinary(max)", "binary", "xml", "geography", "geometry", "hierarchyid", "sql_variant",
-    ];
-
-    private static readonly string[] SqliteTypes =
-    [
-        "INTEGER", "TEXT", "REAL", "NUMERIC", "BLOB", "VARCHAR", "BOOLEAN", "DATE", "DATETIME", "DECIMAL", "JSON",
-    ];
-
     private readonly IDatabaseAccessService _databaseAccess;
     private readonly IDialogService _dialogs;
     private readonly Func<TableDesignerViewModel, Task>? _saved;
@@ -63,7 +33,7 @@ public partial class TableDesignerViewModel : WorkspaceTabViewModel
         _tableName = table ?? string.Empty;
         Kind = profile.Kind;
         IsMySql = Kind == DatabaseKind.MySql;
-        DataTypes = Kind switch { DatabaseKind.MySql => MySqlTypes, DatabaseKind.SqlServer => SqlServerTypes, DatabaseKind.Sqlite => SqliteTypes, _ => PostgresTypes };
+        DataTypes = SqlVocabulary.Types(Kind);
         IndexKinds = IsMySql ? ["NORMAL", "UNIQUE", "FULLTEXT", "SPATIAL"] : ["NORMAL", "UNIQUE"];
         IndexMethods = Kind switch { DatabaseKind.MySql => ["", "BTREE", "HASH"], DatabaseKind.SqlServer => ["", "CLUSTERED"], DatabaseKind.Sqlite => [""], _ => ["btree", "hash", "gin", "gist", "brin", "spgist"] };
         TriggerEvents = Kind switch

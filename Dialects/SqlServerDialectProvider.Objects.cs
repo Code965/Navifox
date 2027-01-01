@@ -188,7 +188,45 @@ public sealed partial class SqlServerDialectProvider
         return kind == SchemaObjectKind.View ? Core.SchemaObjectSql.ExtractViewSelect(definition) : definition;
     }
 
-    public override Task<IReadOnlyList<string>> GetRoutineParametersAsync(DbConnection connection, string schema, DatabaseObjectInfo routine, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<string>>((routine.Identity ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Where(part => !part.EndsWith(" OUTPUT", StringComparison.OrdinalIgnoreCase)).ToArray());
+    /// <summary>Parametri con il tipo completo: «@nome NVARCHAR(50)», «@totale INT OUTPUT», «@righe [dbo].[Tipo] READONLY».</summary>
+    public override async Task<IReadOnlyList<string>> GetRoutineParametersAsync(DbConnection connection, string schema, DatabaseObjectInfo routine, CancellationToken cancellationToken) =>
+        (await ReadStringsAsync(connection, """
+            SELECT pr.name + ' ' + CASE
+                     WHEN t.is_user_defined = 1 THEN QUOTENAME(SCHEMA_NAME(t.schema_id)) + '.' + QUOTENAME(t.name)
+                     WHEN t.name IN ('varchar', 'char', 'varbinary', 'binary') THEN UPPER(t.name) + '(' + CASE WHEN pr.max_length = -1 THEN 'MAX' ELSE CAST(pr.max_length AS varchar(10)) END + ')'
+                     WHEN t.name IN ('nvarchar', 'nchar') THEN UPPER(t.name) + '(' + CASE WHEN pr.max_length = -1 THEN 'MAX' ELSE CAST(pr.max_length / 2 AS varchar(10)) END + ')'
+                     WHEN t.name IN ('decimal', 'numeric') THEN UPPER(t.name) + '(' + CAST(pr.precision AS varchar(3)) + ',' + CAST(pr.scale AS varchar(3)) + ')'
+                     WHEN t.name IN ('datetime2', 'datetimeoffset', 'time') THEN UPPER(t.name) + '(' + CAST(pr.scale AS varchar(3)) + ')'
+                     ELSE UPPER(t.name) END
+                   + CASE WHEN pr.is_readonly = 1 THEN ' READONLY' WHEN pr.is_output = 1 THEN ' OUTPUT' ELSE '' END
+            FROM sys.parameters pr JOIN sys.types t ON t.user_type_id = pr.user_type_id
+            WHERE pr.object_id = OBJECT_ID(@object) AND pr.parameter_id > 0
+            ORDER BY pr.parameter_id
+            """, new Dictionary<string, object> { ["@object"] = ObjectName(schema, routine.ObjectName) }, cancellationToken)).Select(r => r[0]).ToArray();
+
+    protected override bool ReadsAllResults => true;
+
+    protected override IDisposable? CaptureMessages(DbConnection connection, List<string> messages) =>
+        connection is Microsoft.Data.SqlClient.SqlConnection sql ? new MessageCapture(sql, messages) : null;
+
+    private sealed class MessageCapture : IDisposable
+    {
+        private readonly Microsoft.Data.SqlClient.SqlConnection _connection;
+        private readonly List<string> _messages;
+
+        public MessageCapture(Microsoft.Data.SqlClient.SqlConnection connection, List<string> messages)
+        {
+            (_connection, _messages) = (connection, messages);
+            connection.InfoMessage += OnMessage;
+        }
+
+        private void OnMessage(object sender, Microsoft.Data.SqlClient.SqlInfoMessageEventArgs e)
+        {
+            // 5701 e 5703: cambio di database o di lingua, non interessano.
+            foreach (Microsoft.Data.SqlClient.SqlError message in e.Errors)
+                if (message.Number is not (5701 or 5703)) _messages.Add(message.Message);
+        }
+
+        public void Dispose() => _connection.InfoMessage -= OnMessage;
+    }
 }

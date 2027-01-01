@@ -15,7 +15,7 @@ public interface IDialectProvider
     Task<DataPage> QueryPagedAsync(DbConnection connection, string schema, string table, int pageIndex, int pageSize, CancellationToken cancellationToken, string? where = null, string? orderBy = null);
     Task<long> CountRowsAsync(DbConnection connection, string schema, string table, string? where, CancellationToken cancellationToken);
 
-    /// <summary>Esegue una singola istruzione; legge al massimo <paramref name="maxRows"/> righe del primo result set.</summary>
+    /// <summary>Esegue una singola istruzione; legge al massimo <paramref name="maxRows"/> righe per ogni result set.</summary>
     Task<QueryResult> ExecuteAsync(DbConnection connection, string sql, int maxRows, CancellationToken cancellationToken);
 
     /// <summary>Legge tutte le righe di una tabella in streaming (per dump/export).</summary>

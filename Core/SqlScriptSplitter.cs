@@ -23,7 +23,7 @@ public static class SqlScriptSplitter
 
     /// <summary>
     /// Divisione secondo il dialetto. SQL Server: i batch separati da «GO» restano interi se definiscono una procedura,
-    /// funzione, trigger o vista (il corpo contiene «;»); gli altri si dividono sui punti e virgola.
+    /// funzione, trigger o vista (il corpo contiene «;») oppure se usano variabili o blocchi; gli altri si dividono sui punti e virgola.
     /// </summary>
     public static IEnumerable<string> Split(string script, Models.DatabaseKind kind)
     {
@@ -55,7 +55,7 @@ public static class SqlScriptSplitter
         foreach (var batch in GoLine.Split(script))
         {
             if (string.IsNullOrWhiteSpace(batch)) continue;
-            if (ModuleStart.IsMatch(batch))
+            if (ModuleStart.IsMatch(batch) || TSqlAnalyzer.NeedsWholeBatch(batch))
             {
                 yield return batch.Trim();
                 continue;

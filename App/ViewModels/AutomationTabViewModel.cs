@@ -73,6 +73,7 @@ public partial class AutomationTabViewModel : WorkspaceTabViewModel, Navifox.App
 
     public SchemaModel? Schema { get; private set; }
     public IReadOnlyList<string> OtherNames => Databases;
+    public DatabaseKind? Dialect => Profile?.Kind;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]

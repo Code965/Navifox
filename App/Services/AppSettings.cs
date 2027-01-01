@@ -61,6 +61,8 @@ public sealed class AppSettings
     public string UpdateSource { get; set; } = string.Empty;
     /// <summary>File SQL aperti di recente (File › Apri recenti).</summary>
     public List<string> RecentFiles { get; set; } = [];
+    /// <summary>Cartella dei file .sql di procedure e funzioni, per «idConnessione|database».</summary>
+    public Dictionary<string, string> ScriptFolders { get; set; } = [];
     /// <summary>Tabelle aperte di recente («idConnessione|database|schema|tabella») per la pagina iniziale.</summary>
     public List<string> RecentTables { get; set; } = [];
     /// <summary>Connessioni aperte di recente (id).</summary>

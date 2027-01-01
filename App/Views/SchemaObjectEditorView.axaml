@@ -14,6 +14,9 @@
         <Button Classes="objbar" Command="{Binding SaveCommand}" ToolTip.Tip="Salva (Ctrl+S)">
           <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="save" Classes="objbar-icon" /><TextBlock Text="Salva" /></StackPanel>
         </Button>
+        <Button Classes="objbar" Command="{Binding SaveToFileCommand}" IsVisible="{Binding !IsView}" ToolTip.Tip="Salva la definizione in un file .sql del progetto (il database non cambia)">
+          <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="file-code" Classes="objbar-icon" /><TextBlock Text="Salva come file .sql" /></StackPanel>
+        </Button>
         <Button Classes="objbar" Command="{Binding LoadCommand}" IsEnabled="{Binding !IsNew}" ToolTip.Tip="Rilegge la definizione dal server (F5)">
           <StackPanel Orientation="Horizontal" Spacing="6"><c:NfIcon Kind="refresh" Classes="objbar-icon" /><TextBlock Text="Ricarica" /></StackPanel>
         </Button>

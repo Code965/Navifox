@@ -11,7 +11,7 @@ namespace Navifox.App.ViewModels;
 /// Il salvataggio usa <see cref="SchemaObjectSql"/>: su MySQL elimina e ricrea ripristinando la versione precedente in caso di errore,
 /// su PostgreSQL usa CREATE OR REPLACE o una transazione.
 /// </summary>
-public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel
+public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel, Navifox.App.Controls.ISqlCompletionSource
 {
     private readonly IDatabaseAccessService _databaseAccess;
     private readonly IDialogService _dialogs;
@@ -60,6 +60,28 @@ public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel
 
     public override ConnectionProfile? TabConnection => Profile;
 
+    // ───────────── Autocompletamento ─────────────
+
+    private SchemaModel? _completionSchema;
+    SchemaModel? Navifox.App.Controls.ISqlCompletionSource.Schema => _completionSchema;
+    public IReadOnlyList<string> OtherNames => [];
+    public string? CurrentDatabase => Database;
+    public DatabaseKind? Dialect => DialectKind;
+    public IReadOnlyList<DatabaseObjectInfo> Routines { get; private set; } = [];
+
+    /// <summary>Caricamento in background di tabelle, colonne e procedure per i suggerimenti.</summary>
+    public Task CompletionLoad { get; private set; } = Task.CompletedTask;
+
+    private async Task LoadCompletionAsync()
+    {
+        // I suggerimenti sono un aiuto: se lo schema non si legge, l'editor resta utilizzabile.
+        try { _completionSchema = await _databaseAccess.GetSchemaModelAsync(Profile, Database, Schema, CancellationToken.None); }
+        catch { /* restano tipi e parole chiave */ }
+        if (DialectKind != DatabaseKind.SqlServer) return;
+        try { Routines = await _databaseAccess.ListSchemaObjectsAsync(Profile, Database, Schema, SchemaObjectKind.Routine, CancellationToken.None); }
+        catch { /* nessun suggerimento dopo EXEC */ }
+    }
+
     public string KindLabel => Kind switch
     {
         SchemaObjectKind.Routine => Item?.Kind == "PROCEDURE" || (Item is null && Definition.Contains("PROCEDURE", StringComparison.OrdinalIgnoreCase)) ? "Procedura" : "Funzione",
@@ -84,6 +106,8 @@ public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel
     {
         SchemaObjectKind.View => "Scrivi la SELECT della vista. «Anteprima» la esegue in una nuova query.",
         SchemaObjectKind.Routine when IsMySql => "Definizione completa (CREATE FUNCTION/PROCEDURE). Al salvataggio l'oggetto viene ricreato; se la nuova versione ha errori si ripristina quella precedente.",
+        SchemaObjectKind.Routine when DialectKind == DatabaseKind.SqlServer => "Definizione completa (CREATE PROCEDURE/FUNCTION). Il salvataggio usa ALTER e conserva i permessi; cambiare nome crea un nuovo oggetto.",
+        SchemaObjectKind.Trigger when DialectKind == DatabaseKind.SqlServer => "Definizione completa (CREATE TRIGGER … ON tabella AFTER …). Cambiare nome sostituisce il trigger precedente.",
         SchemaObjectKind.Routine => "Definizione completa (CREATE OR REPLACE FUNCTION/PROCEDURE). Cambiare nome o argomenti crea un nuovo oggetto.",
         SchemaObjectKind.Trigger when IsMySql => "Definizione completa (CREATE TRIGGER … FOR EACH ROW). In caso di errore si ripristina la versione precedente.",
         SchemaObjectKind.Trigger => "CREATE TRIGGER … EXECUTE FUNCTION f(): il trigger viene ricreato in una transazione.",
@@ -105,6 +129,7 @@ public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel
     [RelayCommand]
     public async Task LoadAsync()
     {
+        CompletionLoad = LoadCompletionAsync();
         if (Item is null)
         {
             StatusMessage = $"Nuova {KindLabel.ToLowerInvariant()}: modifica la definizione e premi Salva.";
@@ -161,6 +186,38 @@ public partial class SchemaObjectEditorViewModel : WorkspaceTabViewModel
         await RefreshItemAsync();
         StatusMessage = $"{KindLabel} «{DisplayName}» salvat{(Kind is SchemaObjectKind.Trigger or SchemaObjectKind.Event ? "o" : "a")}.";
         if (_saved is not null) await _saved(this);
+    }
+
+    /// <summary>
+    /// Scrive la definizione in un file .sql del progetto. La cartella si sceglie la prima volta e viene ricordata per connessione e database;
+    /// il database non viene modificato.
+    /// </summary>
+    [RelayCommand]
+    private async Task SaveToFileAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Definition))
+        {
+            await _dialogs.ShowMessageAsync("Impossibile salvare", "La definizione è vuota.", isError: true);
+            return;
+        }
+        try
+        {
+            var key = $"{Profile.Id}|{Database}";
+            var folders = AppSettings.Current.ScriptFolders;
+            if (!folders.TryGetValue(key, out var folder) || !Directory.Exists(folder))
+                folder = await _dialogs.PickFolderAsync("Scegli la cartella dei file .sql del progetto");
+            if (folder is null) return;
+            var name = SchemaObjectSql.DefinedName(Definition) ?? Item?.ObjectName ?? "script";
+            var proposed = SqlScriptFile.ProposeName(Directory.EnumerateFiles(folder, "*.sql").Select(file => Path.GetFileName(file)), DialectKind, Schema, name);
+            var path = await _dialogs.PickSaveFileInAsync(folder, "Salva come file .sql", proposed, "sql", new FileFilter("Script SQL", "*.sql"));
+            if (path is null) return;
+            // Con il BOM Visual Studio e SSMS riconoscono UTF-8 e leggono bene le lettere accentate.
+            await File.WriteAllTextAsync(path, SqlScriptFile.Content(DialectKind, Definition), new System.Text.UTF8Encoding(true));
+            folders[key] = Path.GetDirectoryName(path)!;
+            AppSettings.Current.Save();
+            StatusMessage = $"File salvato: {path}{(IsDirty ? " · modifiche non ancora salvate nel database" : string.Empty)}";
+        }
+        catch (Exception exception) { await _dialogs.ShowMessageAsync("Salvataggio non riuscito", exception.Message, isError: true); }
     }
 
     private static string Inner(Exception exception) =>

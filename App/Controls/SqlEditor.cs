@@ -12,6 +12,7 @@ using AvaloniaEdit.Editing;
 using AvaloniaEdit.Folding;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
+using Navifox.Core;
 using Navifox.Core.Models;
 
 namespace Navifox.App.Controls;
@@ -23,6 +24,10 @@ public interface ISqlCompletionSource
     IReadOnlyList<string> OtherNames { get; }
     /// <summary>Database corrente (per «database.» → tabelle).</summary>
     string? CurrentDatabase => null;
+    /// <summary>Dialetto della connessione: decide tipi, parole chiave e funzioni proposti (null = generico).</summary>
+    DatabaseKind? Dialect => null;
+    /// <summary>Procedure e funzioni dello schema corrente (per EXEC).</summary>
+    IReadOnlyList<DatabaseObjectInfo> Routines => [];
     /// <summary>Schema di un altro database, caricato su richiesta (null se non disponibile).</summary>
     Task<SchemaModel?> GetSchemaForAsync(string database) => Task.FromResult<SchemaModel?>(null);
 }
@@ -33,21 +38,10 @@ public interface ISqlCompletionSource
 /// </summary>
 public sealed class SqlEditor : TextEditor
 {
-    private static readonly string[] Keywords =
-    [
-        "SELECT", "FROM", "WHERE", "AND", "OR", "NOT", "NULL", "IS", "IN", "LIKE", "ILIKE", "BETWEEN", "EXISTS", "AS", "ON", "USING",
-        "JOIN", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "CROSS JOIN", "GROUP BY", "ORDER BY", "HAVING", "LIMIT", "OFFSET",
-        "DISTINCT", "UNION", "UNION ALL", "INSERT INTO", "VALUES", "UPDATE", "SET", "DELETE FROM", "CREATE TABLE", "ALTER TABLE",
-        "DROP TABLE", "TRUNCATE TABLE", "CREATE INDEX", "CREATE VIEW", "PRIMARY KEY", "FOREIGN KEY", "REFERENCES", "DEFAULT",
-        "CASE", "WHEN", "THEN", "ELSE", "END", "ASC", "DESC", "WITH", "RETURNING", "EXPLAIN", "SHOW", "DESCRIBE", "BEGIN", "COMMIT", "ROLLBACK",
-        "COUNT(*)", "COUNT", "SUM", "AVG", "MIN", "MAX", "COALESCE", "NULLIF", "CAST", "CONCAT", "LOWER", "UPPER", "TRIM", "LENGTH",
-        "SUBSTRING", "REPLACE", "ROUND", "NOW()", "CURRENT_DATE", "CURRENT_TIMESTAMP", "DATE", "EXTRACT", "GROUP_CONCAT", "STRING_AGG",
-    ];
-
     private static readonly HashSet<string> TableContextWords = new(StringComparer.OrdinalIgnoreCase) { "FROM", "JOIN", "UPDATE", "INTO", "TABLE", "DESCRIBE", "DESC" };
 
     private static readonly Regex TableReference = new(
-        @"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:[`""\[]?(?<schema>\w+)[`""\]]?\.)?[`""\[]?(?<table>\w+)[`""\]]?(?:\s+(?:AS\s+)?(?<alias>(?!(?:WHERE|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|GROUP|ORDER|LIMIT|SET|VALUES|USING|UNION|HAVING)\b)\w+))?",
+        @"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:[`""\[]?(?<schema>\w+)[`""\]]?\.)?[`""\[]?(?<table>\w+)[`""\]]?(?:\s+(?:AS\s+)?(?<alias>(?!(?:WHERE|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|GROUP|ORDER|LIMIT|SET|VALUES|USING|UNION|HAVING|BEGIN|END|IF|ELSE|RETURN|EXEC|EXECUTE|DECLARE|SELECT|INSERT|UPDATE|DELETE|PRINT|FETCH|OPTION|FOR|WITH|GO|AS|OUTPUT)\b)\w+))?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private CompletionWindow? _completion;
@@ -157,7 +151,26 @@ public sealed class SqlEditor : TextEditor
 
     protected override Type StyleKeyOverride => typeof(TextEditor);
 
-    public ISqlCompletionSource? CompletionSource { get; set; }
+    private ISqlCompletionSource? _completionSource;
+
+    public ISqlCompletionSource? CompletionSource
+    {
+        get => _completionSource;
+        set
+        {
+            _completionSource = value;
+            RefreshDialect();
+        }
+    }
+
+    private bool IsSqlServer => CompletionSource?.Dialect == DatabaseKind.SqlServer;
+    private DatabaseKind? _highlightedDialect;
+
+    /// <summary>Da chiamare se cambia la connessione della fonte: l'evidenziazione dipende dal dialetto.</summary>
+    public void RefreshDialect()
+    {
+        if (_highlightedDialect != CompletionSource?.Dialect) ApplyTheme();
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -177,7 +190,7 @@ public sealed class SqlEditor : TextEditor
     {
         if (string.IsNullOrEmpty(e.Text)) return;
         var c = e.Text[^1];
-        if (c == '.' || (char.IsLetter(c) || c == '_') && _completion is null && CurrentWord().Length >= 1) ShowCompletion(force: false);
+        if (c == '.' || c == '@' && _completion is null && IsSqlServer || (char.IsLetter(c) || c == '_') && _completion is null && CurrentWord().Length >= 1) ShowCompletion(force: false);
     }
 
     private void OnTextEntering(object? sender, TextInputEventArgs e)
@@ -187,6 +200,7 @@ public sealed class SqlEditor : TextEditor
         var c = e.Text[0];
         if (!char.IsLetterOrDigit(c) && c != '_')
         {
+            if (c == '@' && IsSqlServer) return; // «@@ROWCOUNT»
             if (c is ' ' or '\t' or '\n' or '\r') _completion.Close();
             else _completion.CompletionList.RequestInsertion(e);
         }
@@ -207,6 +221,8 @@ public sealed class SqlEditor : TextEditor
         var offset = CaretOffset;
         var wordStart = offset;
         while (wordStart > 0 && IsIdentifier(Document.GetCharAt(wordStart - 1))) wordStart--;
+        // In T-SQL la chiocciola fa parte del nome di variabili e parametri.
+        if (IsSqlServer) while (wordStart > 0 && Document.GetCharAt(wordStart - 1) == '@') wordStart--;
         var prefix = Document.GetText(wordStart, offset - wordStart);
         var items = BuildItems(wordStart);
         if (items.Count == 0)
@@ -286,6 +302,11 @@ public sealed class SqlEditor : TextEditor
         if (wordStart == 0 || Document.GetCharAt(wordStart - 1) != '.') return null;
         var end = wordStart - 1;
         var start = end;
+        if (start > 0 && Document.GetCharAt(start - 1) == ']')
+        {
+            while (start > 0 && Document.GetCharAt(start - 1) != '[') start--;
+            return Document.GetText(start, end - start).TrimEnd(']');
+        }
         while (start > 0 && (IsIdentifier(Document.GetCharAt(start - 1)) || Document.GetCharAt(start - 1) is '`' or '"')) start--;
         return Document.GetText(start, end - start).Trim('`', '"');
     }
@@ -304,6 +325,39 @@ public sealed class SqlEditor : TextEditor
             .Select(name => new SqlCompletionItem(name, database, schema.Views.Contains(name) ? "eye" : "table", 0)).ToList());
     }
 
+    /// <summary>Voci proposte alla posizione del cursore (usato dai test).</summary>
+    public IReadOnlyList<SqlCompletionItem> SuggestionsAtCaret()
+    {
+        var wordStart = CaretOffset;
+        while (wordStart > 0 && IsIdentifier(Document.GetCharAt(wordStart - 1))) wordStart--;
+        if (IsSqlServer) while (wordStart > 0 && Document.GetCharAt(wordStart - 1) == '@') wordStart--;
+        return BuildItems(wordStart);
+    }
+
+    private IEnumerable<SqlCompletionItem> TypeItems(int rank) =>
+        SqlVocabulary.Types(CompletionSource?.Dialect ?? DatabaseKind.PostgreSql).Select(type => new SqlCompletionItem(type.ToUpperInvariant(), "tipo", "column", rank));
+
+    private IEnumerable<SqlCompletionItem> RoutineItems() =>
+        (CompletionSource?.Routines ?? []).Select(routine => new SqlCompletionItem(routine.ObjectName,
+            routine.Kind.Contains("PROC", StringComparison.OrdinalIgnoreCase) ? "procedura" : "funzione", "function", 0));
+
+    /// <summary>Dopo «@»: parametri della procedura chiamata con EXEC, variabili del batch e variabili di sistema.</summary>
+    private List<SqlCompletionItem> VariableItems(string text, int wordStart)
+    {
+        if (TSqlAnalyzer.IsDeclaring(text, wordStart)) return []; // si sta scegliendo un nome nuovo
+        var items = new List<SqlCompletionItem>();
+        if (TSqlAnalyzer.CalledRoutine(text, wordStart) is { ArgumentStart: true } call
+            && CompletionSource?.Routines.FirstOrDefault(r => string.Equals(r.ObjectName, call.Name, StringComparison.OrdinalIgnoreCase)) is { Identity: { Length: > 0 } signature })
+            foreach (var parameter in signature.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = parameter.Split(' ', 2);
+                items.Add(new SqlCompletionItem(parts[0], $"parametro{(parts.Length > 1 ? " · " + parts[1] : string.Empty)}", "column", 0));
+            }
+        items.AddRange(TSqlAnalyzer.Variables(text, wordStart).Select(variable => new SqlCompletionItem(variable.Name, variable.Type, "column", 1)));
+        items.AddRange(SqlVocabulary.SqlServerGlobals.Select(name => new SqlCompletionItem(name, "variabile di sistema", "function", 2)));
+        return items.GroupBy(item => item.Text, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
+    }
+
     private List<SqlCompletionItem> BuildItems(int wordStart)
     {
         var schema = CompletionSource?.Schema;
@@ -311,13 +365,13 @@ public sealed class SqlEditor : TextEditor
         var items = new List<SqlCompletionItem>();
         var references = ParseReferences(text);
 
+        if (IsSqlServer && wordStart < text.Length && text[wordStart] == '@') return VariableItems(text, wordStart);
+
         // «qualcosa.» → colonne della tabella o dell'alias
         if (wordStart > 0 && Document.GetCharAt(wordStart - 1) == '.')
         {
-            var qualifierEnd = wordStart - 1;
-            var qualifierStart = qualifierEnd;
-            while (qualifierStart > 0 && (IsIdentifier(Document.GetCharAt(qualifierStart - 1)) || Document.GetCharAt(qualifierStart - 1) is '`' or '"')) qualifierStart--;
-            var qualifier = Document.GetText(qualifierStart, qualifierEnd - qualifierStart).Trim('`', '"');
+            if (IsSqlServer && TSqlAnalyzer.IsRoutinePosition(text, wordStart) && RoutineItems().ToList() is { Count: > 0 } called) return called;
+            var qualifier = QualifierBefore(wordStart)!;
             var current = CompletionSource?.CurrentDatabase;
             // «database.» → tabelle del database (quello corrente subito, gli altri su richiesta)
             if (CompletionSource is { } src && src.OtherNames.Contains(qualifier, StringComparer.OrdinalIgnoreCase) && (schema is null || FindTable(schema, qualifier) is null))
@@ -340,6 +394,14 @@ public sealed class SqlEditor : TextEditor
             return items;
         }
 
+        if (TSqlAnalyzer.IsTypePosition(text, wordStart))
+        {
+            items.AddRange(TypeItems(0));
+            if (IsSqlServer) items.AddRange(new[] { "TABLE", "CURSOR" }.Select(type => new SqlCompletionItem(type, "tipo", "column", 1)));
+            return items;
+        }
+        if (IsSqlServer && TSqlAnalyzer.IsRoutinePosition(text, wordStart) && RoutineItems().ToList() is { Count: > 0 } routines) return routines;
+
         var previousWord = PreviousWord(wordStart);
         var tableContext = TableContextWords.Contains(previousWord) || (previousWord.Length > 0 && text[..wordStart].TrimEnd().EndsWith(',') && LastClauseIsFrom(text[..wordStart]));
         if (schema is not null)
@@ -359,9 +421,10 @@ public sealed class SqlEditor : TextEditor
         }
         if (!tableContext)
         {
-            items.AddRange(Keywords.Select(keyword => keyword.Contains('(') || keyword is "COUNT" or "SUM" or "AVG" or "MIN" or "MAX" or "COALESCE" or "CAST"
-                ? new SqlCompletionItem(keyword, "funzione", "function", 3)
-                : new SqlCompletionItem(keyword, "parola chiave", "keyword", 3)));
+            items.AddRange(SqlVocabulary.Keywords(CompletionSource?.Dialect).Select(keyword => new SqlCompletionItem(keyword, "parola chiave", "keyword", 3)));
+            items.AddRange(SqlVocabulary.Functions(CompletionSource?.Dialect).Select(function => new SqlCompletionItem(function, "funzione", "function", 3)));
+            items.AddRange(TypeItems(4));
+            if (IsSqlServer) items.AddRange(TSqlAnalyzer.Variables(text, wordStart).Select(variable => new SqlCompletionItem(variable.Name, variable.Type, "column", 4)));
         }
         // Un nome dopo FROM/JOIN/UPDATE/INTO può essere sia una tabella sia il database che la contiene.
         if (CompletionSource is { } source)
@@ -408,7 +471,8 @@ public sealed class SqlEditor : TextEditor
     private void ApplyTheme()
     {
         var dark = ActualThemeVariant == ThemeVariant.Dark;
-        SyntaxHighlighting = LoadHighlighting(dark);
+        _highlightedDialect = CompletionSource?.Dialect;
+        SyntaxHighlighting = LoadHighlighting(dark, IsSqlServer);
         Background = new SolidColorBrush(Color.Parse(dark ? "#1A1D22" : "#FFFFFF"));
         Foreground = new SolidColorBrush(Color.Parse(dark ? "#E9E7E4" : "#1D1B19"));
         LineNumbersForeground = new SolidColorBrush(Color.Parse(dark ? "#5C626B" : "#B5AEA6"));
@@ -419,7 +483,16 @@ public sealed class SqlEditor : TextEditor
         TextArea.Caret.CaretBrush = new SolidColorBrush(Color.Parse(dark ? "#FF7A2F" : "#E8590C"));
     }
 
-    private static IHighlightingDefinition LoadHighlighting(bool dark)
+    private static readonly string[] TSqlWords =
+    [
+        "DECLARE", "EXEC", "EXECUTE", "RETURN", "RETURNS", "WHILE", "BREAK", "CONTINUE", "PRINT", "GO", "USE", "TOP", "OUTPUT", "OUT", "READONLY", "NOCOUNT", "XACT_ABORT", "OFF",
+        "TRY", "CATCH", "THROW", "RAISERROR", "TRAN", "SAVE", "PROC", "MERGE", "MATCHED", "APPLY", "OVER", "PARTITION", "PIVOT", "UNPIVOT", "EXCEPT", "INTERSECT",
+        "FETCH", "NEXT", "ROWS", "ONLY", "CURSOR", "OPEN", "CLOSE", "DEALLOCATE", "FOR", "OPTION", "RECOMPILE", "IDENTITY", "WAITFOR", "DELAY", "GOTO", "AFTER", "INSTEAD", "OF",
+        .. SqlVocabulary.Types(DatabaseKind.SqlServer).Where(type => !type.Contains('(')).Select(type => type.ToUpperInvariant())
+            .Except(["INT", "BIGINT", "VARCHAR", "CHAR", "DATETIME", "DATE", "DECIMAL", "NUMERIC"]),
+    ];
+
+    private static IHighlightingDefinition LoadHighlighting(bool dark, bool sqlServer)
     {
         string keyword = dark ? "#FF8A47" : "#C2410C", literal = dark ? "#6FD39A" : "#2E7D4F", number = dark ? "#B896FF" : "#7B4FC8",
             comment = dark ? "#7A8089" : "#9BA1A9", identifier = dark ? "#C9CDD2" : "#3D3934", function = dark ? "#FFB07F" : "#9A3412";
@@ -431,9 +504,15 @@ public sealed class SqlEditor : TextEditor
             "CONSTRAINT", "UNIQUE", "CHECK", "CASE", "WHEN", "THEN", "ELSE", "END", "ASC", "DESC", "WITH", "RETURNING", "EXPLAIN", "SHOW", "DESCRIBE", "BEGIN",
             "COMMIT", "ROLLBACK", "TRANSACTION", "IF", "TRUE", "FALSE", "CASCADE", "ENGINE", "CHARSET", "COLLATE", "AUTO_INCREMENT", "INT", "INTEGER", "BIGINT",
             "VARCHAR", "CHAR", "TEXT", "DATETIME", "TIMESTAMP", "DATE", "DECIMAL", "NUMERIC", "BOOLEAN", "JSON", "JSONB", "SERIAL", "GRANT", "REVOKE", "PROCEDURE", "FUNCTION", "TRIGGER",
-        }.Select(word => $"<Word>{word}</Word>"));
+        }.Concat(sqlServer ? TSqlWords : []).Select(word => $"<Word>{word}</Word>"));
         var functions = string.Join("", new[] { "COUNT", "SUM", "AVG", "MIN", "MAX", "COALESCE", "NULLIF", "CAST", "CONCAT", "LOWER", "UPPER", "TRIM", "LENGTH", "SUBSTRING",
-            "REPLACE", "ROUND", "NOW", "EXTRACT", "GROUP_CONCAT", "STRING_AGG", "IFNULL", "DATE_FORMAT", "TO_CHAR" }.Select(word => $"<Word>{word}</Word>"));
+            "REPLACE", "ROUND", "NOW", "EXTRACT", "GROUP_CONCAT", "STRING_AGG", "IFNULL", "DATE_FORMAT", "TO_CHAR" }
+            .Concat(sqlServer ? SqlVocabulary.Functions(DatabaseKind.SqlServer).Select(f => f.Split('(')[0]).Where(f => f is not ("LEFT" or "RIGHT" or "CURRENT_TIMESTAMP")) : [])
+            .Distinct(StringComparer.OrdinalIgnoreCase).Select(word => $"<Word>{word}</Word>"));
+        // In T-SQL «#» introduce le tabelle temporanee, la barra rovesciata è un carattere qualunque e [nome] è un identificatore.
+        var hashComment = sqlServer ? string.Empty : """<Span color="Comment" begin="\#" />""";
+        var stringEscape = sqlServer ? string.Empty : """<RuleSet><Span begin="\\" end="." /></RuleSet>""";
+        var brackets = sqlServer ? """<Span color="Identifier"><Begin>\[</Begin><End>\]</End></Span><Rule color="Variable">@@?\w+</Rule>""" : string.Empty;
         var xshd = $"""
             <SyntaxDefinition name="NaviFoxSQL" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
               <Color name="Comment" foreground="{comment}" fontStyle="italic" />
@@ -441,14 +520,16 @@ public sealed class SqlEditor : TextEditor
               <Color name="Identifier" foreground="{identifier}" />
               <Color name="Keyword" foreground="{keyword}" fontWeight="bold" />
               <Color name="Function" foreground="{function}" />
+              <Color name="Variable" foreground="{literal}" />
               <Color name="Number" foreground="{number}" />
               <RuleSet ignoreCase="true">
                 <Span color="Comment" begin="--" />
-                <Span color="Comment" begin="\#" />
+                {hashComment}
                 <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
-                <Span color="String"><Begin>'</Begin><End>'</End><RuleSet><Span begin="\\" end="." /></RuleSet></Span>
+                <Span color="String"><Begin>'</Begin><End>'</End>{stringEscape}</Span>
                 <Span color="Identifier"><Begin>`</Begin><End>`</End></Span>
                 <Span color="Identifier"><Begin>"</Begin><End>"</End></Span>
+                {brackets}
                 <Keywords color="Keyword">{words}</Keywords>
                 <Keywords color="Function">{functions}</Keywords>
                 <Rule color="Number">\b\d+(\.\d+)?\b</Rule>

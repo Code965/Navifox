@@ -227,36 +227,51 @@ public abstract class AdoDialectProvider : IDialectProvider
     protected static string FormatNumber(string raw) =>
         long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number.ToString("N0") : OrDash(raw);
 
+    /// <summary>Raccoglie i messaggi del server durante un'istruzione; si smette eliminando l'oggetto restituito.</summary>
+    protected virtual IDisposable? CaptureMessages(DbConnection connection, List<string> messages) => null;
+
+    /// <summary>Un batch può contenere più istruzioni: dopo un risultato troncato si leggono comunque i successivi (e i loro errori).</summary>
+    protected virtual bool ReadsAllResults => false;
+
     public async Task<QueryResult> ExecuteAsync(DbConnection connection, string sql, int maxRows, CancellationToken cancellationToken)
     {
-        await using var command = CreateCommand(connection, sql);
-        command.CommandTimeout = 0;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var columns = new List<ColumnInfo>();
-        var rows = new List<IReadOnlyList<object?>>();
-        var truncated = false;
-        // Il primo result set con colonne viene mostrato; gli altri vengono consumati.
-        do
+        var messages = new List<string>();
+        using var capture = CaptureMessages(connection, messages);
+        try
         {
-            if (reader.FieldCount == 0 || columns.Count > 0)
+            await using var command = CreateCommand(connection, sql);
+            command.CommandTimeout = 0;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var sets = new List<QueryResult>();
+            do
             {
-                while (await reader.ReadAsync(cancellationToken)) { }
-                continue;
-            }
-            for (var index = 0; index < reader.FieldCount; index++) columns.Add(new ColumnInfo(reader.GetName(index), reader.GetDataTypeName(index), true));
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                if (rows.Count >= maxRows)
+                if (reader.FieldCount == 0) continue;
+                var columns = new List<ColumnInfo>();
+                var rows = new List<IReadOnlyList<object?>>();
+                var truncated = false;
+                for (var index = 0; index < reader.FieldCount; index++) columns.Add(new ColumnInfo(reader.GetName(index), reader.GetDataTypeName(index), true));
+                while (await reader.ReadAsync(cancellationToken))
                 {
-                    truncated = true;
-                    break;
+                    if (rows.Count >= maxRows)
+                    {
+                        truncated = true;
+                        break;
+                    }
+                    rows.Add(ReadRow(reader));
                 }
-                rows.Add(ReadRow(reader));
-            }
-            if (truncated) break;
-        } while (await reader.NextResultAsync(cancellationToken));
-        var affected = reader.RecordsAffected;
-        return new QueryResult(columns, rows, affected, truncated);
+                sets.Add(new QueryResult(columns, rows, -1, truncated));
+                if (truncated && !ReadsAllResults) break;
+            } while (await reader.NextResultAsync(cancellationToken));
+            var affected = reader.RecordsAffected;
+            return sets.Count == 0
+                ? new QueryResult([], [], affected, false) { Messages = messages }
+                : sets[0] with { RecordsAffected = affected, More = sets.Skip(1).ToArray(), Messages = messages };
+        }
+        catch (Exception exception) when (messages.Count > 0)
+        {
+            exception.Data[QueryResult.MessagesKey] = messages.ToArray();
+            throw;
+        }
     }
 
     public async IAsyncEnumerable<IReadOnlyList<object?>> StreamRowsAsync(DbConnection connection, string schema, string table,

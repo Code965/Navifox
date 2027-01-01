@@ -129,6 +129,33 @@ public sealed partial class WorkflowTests(WorkflowFixture fixture) : IClassFixtu
         await fixture.Provider.ExecuteAsync(connection, fixture.Provider.BuildInsert("main", "t", ["id", "value"], values), 0, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task ProcedureSavedAsFileUsesTheNextNumberAndRemembersTheFolder()
+    {
+        if (!TestDataDirectory.IsTemporary) return; // il comando salva le impostazioni
+        var folder = Directory.CreateTempSubdirectory("navifox_sql_").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "12 - Create [dbo].[usp_findUserById].sql"), "");
+            var dialogs = new TestDialogs { Folder = folder };
+            var profile = new ConnectionProfile { Name = "test", Kind = DatabaseKind.SqlServer };
+            SchemaObjectEditorViewModel Editor(string name) => new(new DatabaseAccessService([new Navifox.Dialects.SqlServerDialectProvider()]), dialogs, profile, "todolist", "dbo",
+                SchemaObjectKind.Routine, null, $"CREATE PROCEDURE [dbo].[{name}] AS SELECT 'è'");
+
+            await Editor("usp_insertBacheca").SaveToFileCommand.ExecuteAsync(null);
+            Assert.Equal("13 - Create [dbo].[usp_insertBacheca].sql", dialogs.SuggestedName);
+            var bytes = await File.ReadAllBytesAsync(Path.Combine(folder, dialogs.SuggestedName!));
+            Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+            Assert.Contains("SELECT 'è'", System.Text.Encoding.UTF8.GetString(bytes));
+
+            await Editor("usp_altra").SaveToFileCommand.ExecuteAsync(null);
+            Assert.Equal("14 - Create [dbo].[usp_altra].sql", dialogs.SuggestedName);
+            Assert.Equal(1, dialogs.FolderCount);
+            Assert.Empty(dialogs.Errors);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private static async Task WaitFor(Func<bool> ready)
     {
         for (var i = 0; i < 100 && !ready(); i++) await Task.Delay(20);
@@ -141,6 +168,9 @@ public sealed partial class WorkflowTests(WorkflowFixture fixture) : IClassFixtu
         public bool Confirm { get; set; } = true;
         public int ConfirmCount { get; private set; }
         public string LastConfirmation { get; private set; } = "";
+        public string? Folder { get; set; }
+        public int FolderCount { get; private set; }
+        public string? SuggestedName { get; private set; }
         public int PromptCount { get; private set; }
         public List<string> Errors { get; } = [];
         public DataTransferViewModel? LastTransfer { get; private set; }
@@ -149,10 +179,14 @@ public sealed partial class WorkflowTests(WorkflowFixture fixture) : IClassFixtu
         public Task ShowMessageAsync(string title, string message, bool isError = false) { if (isError) Errors.Add(message); return Task.CompletedTask; }
         public Task<bool> ShowDatabaseDialogAsync(DatabaseDialogViewModel viewModel) => throw new NotSupportedException();
         public Task<string?> PickOpenFileAsync(string title, params FileFilter[] filters) => throw new NotSupportedException();
-        public Task<string?> PickSaveFileAsync(string title, string suggestedName, string defaultExtension, params FileFilter[] filters) => throw new NotSupportedException();
+        public Task<string?> PickSaveFileAsync(string title, string suggestedName, string defaultExtension, params FileFilter[] filters)
+        {
+            SuggestedName = suggestedName;
+            return Task.FromResult<string?>(Path.Combine(Folder ?? throw new NotSupportedException(), suggestedName));
+        }
         public Task<bool> ShowDialogAsync(Window dialog) => throw new NotSupportedException();
         public Task ShowExportWizardAsync(ExportWizardViewModel viewModel) => throw new NotSupportedException();
-        public Task<string?> PickFolderAsync(string title) => throw new NotSupportedException();
+        public Task<string?> PickFolderAsync(string title) { FolderCount++; return Folder is null ? throw new NotSupportedException() : Task.FromResult<string?>(Folder); }
         public Task<bool> ShowQueryBuilderAsync(QueryBuilderViewModel viewModel) => throw new NotSupportedException();
         public Task ShowDataTransferAsync(DataTransferViewModel viewModel) { LastTransfer = viewModel; return Task.CompletedTask; }
         public Task<bool> ShowOptionsAsync(OptionsViewModel viewModel) => throw new NotSupportedException();

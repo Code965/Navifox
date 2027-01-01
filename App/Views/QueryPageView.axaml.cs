@@ -245,6 +245,7 @@ public partial class QueryPageView : UserControl
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(QueryTabViewModel.SqlText) && _viewModel is not null && SqlEditor.Text != _viewModel.SqlText) SqlEditor.Text = _viewModel.SqlText;
+        if (e.PropertyName == nameof(QueryTabViewModel.SelectedProfile)) SqlEditor.RefreshDialect();
         if (e.PropertyName == nameof(QueryTabViewModel.ShowQuickFilter) && _viewModel is not null)
         {
             if (!_viewModel.ShowQuickFilter) ResultGridBuilder.ClearFilters(ResultGrid);

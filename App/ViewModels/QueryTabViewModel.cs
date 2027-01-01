@@ -213,6 +213,8 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
     public SchemaModel? Schema { get; private set; }
     public IReadOnlyList<string> OtherNames { get; private set; } = [];
     public string? CurrentDatabase => SelectedDatabase;
+    public DatabaseKind? Dialect => _profile.Kind;
+    public IReadOnlyList<DatabaseObjectInfo> Routines { get; private set; } = [];
 
     private async Task LoadSchemaAsync()
     {
@@ -220,7 +222,17 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
         var database = SelectedDatabase;
         var schema = database is null ? null : await GetSchemaForAsync(database);
         // Cambiando database più volte, uno schema grande può arrivare dopo quello scelto per ultimo: si scarta.
-        if (profile.Id == _profile.Id && string.Equals(SelectedDatabase, database, StringComparison.OrdinalIgnoreCase)) Schema = schema;
+        bool Current() => profile.Id == _profile.Id && string.Equals(SelectedDatabase, database, StringComparison.OrdinalIgnoreCase);
+        if (!Current()) return;
+        Schema = schema;
+        Routines = [];
+        if (database is null || profile.Kind != DatabaseKind.SqlServer) return;
+        try
+        {
+            var routines = await _databaseAccess.ListSchemaObjectsAsync(profile, database, profile.Kind.DefaultSchema(database), SchemaObjectKind.Routine, CancellationToken.None);
+            if (Current()) Routines = routines;
+        }
+        catch { /* senza permessi sulle procedure i suggerimenti restano quelli di tabelle e colonne */ }
     }
 
     public async Task<SchemaModel?> GetSchemaForAsync(string database)
@@ -619,7 +631,7 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
         ResultSets.Clear();
         var number = 0;
         foreach (var result in results)
-            if (result.Result is { HasResultSet: true } set)
+            foreach (var set in ResultSetsOf(result))
                 ResultSets.Add(new ResultSetTab(++number, ResultSetTab.Describe(result.Sql), set.Columns, set.Rows.Select(row => new TableRowViewModel(row)).ToArray(), set.Truncated));
         OnPropertyChanged(nameof(HasManyResults));
         SelectedResultSet = null;
@@ -627,9 +639,10 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
         foreach (var result in results)
         {
             // Come nei client classici: l'istruzione intera, poi l'esito e il tempo su righe che iniziano con «>».
+            var printed = string.Concat(ServerMessages(result).Select(message => $"\n> {message}"));
             Messages.Add(result.Error is not null
-                ? $"{result.Sql.Trim()}\n> Errore: {result.Error.Message}\n> Tempo: {Seconds(result.Elapsed)}s"
-                : $"{result.Sql.Trim()}\n> {Outcome(result.Result!)}\n> Tempo: {Seconds(result.Elapsed)}s");
+                ? $"{result.Sql.Trim()}{printed}\n> Errore: {result.Error.Message}\n> Tempo: {Seconds(result.Elapsed)}s"
+                : $"{result.Sql.Trim()}{printed}\n> {Outcome(result.Result!)}\n> Tempo: {Seconds(result.Elapsed)}s");
         }
         var failed = results.FirstOrDefault(result => result.Error is not null);
         if (failed is not null) RememberError(failed.Sql, failed.Error!.Message);
@@ -648,13 +661,14 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
     {
         foreach (var result in results)
         {
+            foreach (var message in ServerMessages(result)) AppendConsole(message + "\n");
             if (result.Error is not null)
             {
                 AppendConsole($"ERRORE: {result.Error.Message}\n\n");
                 continue;
             }
             var query = result.Result!;
-            if (query.HasResultSet) AppendConsole(AsciiTable(query));
+            foreach (var set in ResultSetsOf(result)) AppendConsole(AsciiTable(set));
             AppendConsole($"{Describe(query)} ({result.Elapsed.TotalSeconds:0.000} s)\n\n");
         }
         StatusMessage = "Pronto";
@@ -662,13 +676,21 @@ public partial class QueryTabViewModel : WorkspaceTabViewModel, Navifox.App.Cont
 
     /// <summary>Esito per la scheda Messaggi: «Righe interessate: 22869» o «Righe restituite: 100».</summary>
     private static string Outcome(QueryResult result) => result.HasResultSet
-        ? $"Righe restituite: {result.Rows.Count}{(result.Truncated ? " (risultato troncato)" : string.Empty)}"
+        ? $"Righe restituite: {result.Rows.Count + result.More.Sum(set => set.Rows.Count)}{(result.Truncated || result.More.Any(set => set.Truncated) ? " (risultato troncato)" : string.Empty)}"
         : $"Righe interessate: {Math.Max(0, result.RecordsAffected)}";
+
+    /// <summary>Tutti i risultati di un'istruzione: una procedura può restituirne più d'uno.</summary>
+    private static IEnumerable<QueryResult> ResultSetsOf(StatementResult result) =>
+        result.Result is { HasResultSet: true } first ? [first, .. first.More] : [];
+
+    /// <summary>Testi di PRINT e messaggi informativi, anche se poi l'istruzione è fallita.</summary>
+    private static IReadOnlyList<string> ServerMessages(StatementResult result) =>
+        result.Result?.Messages ?? result.Error?.Data[QueryResult.MessagesKey] as IReadOnlyList<string> ?? [];
 
     private static string Seconds(TimeSpan elapsed) => elapsed.TotalSeconds.ToString("0.000", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
 
     private static string Describe(QueryResult result) => result.HasResultSet
-        ? $"{result.Rows.Count:N0} righe{(result.Truncated ? " (risultato troncato)" : string.Empty)}"
+        ? $"{result.Rows.Count + result.More.Sum(set => set.Rows.Count):N0} righe{(result.Truncated || result.More.Any(set => set.Truncated) ? " (risultato troncato)" : string.Empty)}"
         : $"{Math.Max(0, result.RecordsAffected):N0} righe interessate";
 
     private static string OneLine(string sql)

@@ -30,6 +30,7 @@ public partial class AutomationView : UserControl
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AutomationTabViewModel.Profile)) JobSql.RefreshDialect();
         if (e.PropertyName == nameof(AutomationTabViewModel.Sql) && _viewModel is not null && JobSql.Text != _viewModel.Sql) JobSql.Text = _viewModel.Sql;
     }
 }
